@@ -64,6 +64,14 @@ body{background:#111;color:#eee;font-family:system-ui,sans-serif}
   font-size:11px;line-height:1.2;letter-spacing:.4px;text-transform:uppercase;
   pointer-events:none;
 }
+#info-panel .ip-controller-flag{
+  position:absolute;right:6px;bottom:6px;z-index:1;
+  width:18px;height:18px;border-radius:50%;
+  border:1px solid rgba(0,0,0,.4);
+  box-shadow:0 0 0 1px rgba(247,243,233,.85), 0 1px 2px rgba(0,0,0,.3);
+  overflow:hidden;background:#fbf8f0;pointer-events:none;
+}
+#info-panel .ip-controller-flag img{display:block;width:100%;height:100%;object-fit:cover;object-position:center}
 #info-panel .ip-stats{display:flex;gap:10px;align-items:flex-start;margin-top:10px;margin-bottom:10px}
 #info-panel .ip-stat-stack{flex:none;width:76px;display:flex;flex-direction:column;border:1px solid #6d5f47;background:#fbf8f0}
 #info-panel .ip-stat{display:flex;align-items:center;gap:5px;padding:4px 6px;min-height:26px}
@@ -158,7 +166,7 @@ body{background:#111;color:#eee;font-family:system-ui,sans-serif}
 
 /* ---------- country selection ---------- */
 #choose-country{
-  position:fixed;right:18px;bottom:18px;z-index:30;
+  position:fixed;right:18px;top:18px;z-index:30;
   padding:12px 20px;border-radius:6px;
   border:1px solid #6d5f47;background:#efe7d5;color:#241d14;
   font-family:Georgia,"Times New Roman",serif;font-size:15px;font-weight:600;cursor:pointer;
@@ -193,12 +201,6 @@ body{background:#111;color:#eee;font-family:system-ui,sans-serif}
 .tl-btn .tl-label{
   font-weight:600;font-size:11px;letter-spacing:.5px;text-transform:uppercase;
   color:#5c4f3b;
-}
-.tl-prod-row{display:flex;align-items:center;gap:3px}
-.tl-prod-row .tl-bar{flex:1;min-width:0}
-.tl-arrow{
-  flex:none;width:10px;text-align:center;
-  font-size:11px;line-height:1;color:#5c4f3b;font-weight:600;
 }
 .tl-bar{
   display:flex;height:16px;background:#efe7d5;
@@ -411,14 +413,8 @@ body{background:#111;color:#eee;font-family:system-ui,sans-serif}
   <div id="top-left-ui" hidden>
     <button id="btn-production" class="tl-btn" type="button">
       <span class="tl-label">Production</span>
-      <span class="tl-prod-row" title="Production">
-        <span class="tl-arrow" aria-hidden="true">↑</span>
-        <span class="tl-bar" id="prod-bar-top"></span>
-      </span>
-      <span class="tl-prod-row" title="Consumption">
-        <span class="tl-arrow" aria-hidden="true">↓</span>
-        <span class="tl-bar" id="prod-bar-bottom"></span>
-      </span>
+      <span class="tl-bar" id="prod-bar-top"></span>
+      <span class="tl-bar" id="prod-bar-bottom"></span>
     </button>
     <button id="btn-population" class="tl-btn" type="button">
       <span class="tl-label">Population</span>
@@ -471,7 +467,7 @@ body{background:#111;color:#eee;font-family:system-ui,sans-serif}
   </div>
 
   <section id="start">
-    <p>Select the ZIP archive containing your <code>map/</code> folder. It needs the province image, a <code>provinces.txt</code>, a <code>countries.txt</code>, and a <code>pops.txt</code>. Optionally include <code>cultures.txt</code>, <code>religions.txt</code>, <code>ideologies.txt</code>, <code>buildings.txt</code>, <code>building_types.txt</code>, plus <code>map/terrain/</code>, <code>map/flags/</code>, <code>map/goods/</code> PNGs. Click the map to inspect and highlight a province. After loading, click a province and confirm its owner as your country.</p>
+    <p>Loading map…</p>
     <button id="choose">Open map ZIP</button>
     <div id="message" role="status"></div>
     <input id="file" type="file" accept=".zip,application/zip">
@@ -532,11 +528,11 @@ body{background:#111;color:#eee;font-family:system-ui,sans-serif}
   let cultureColors = new Map();
   let religionColors = new Map();
   let ideologyColors = new Map();
+  let classColors = new Map();
 
   let buildingTypes = new Map();
   let buildingData = new Map();
   const factoryStates = new Map();
-  let pendingScrollProvinceKey = null;
 
   let highlightKeys = new Set();
   let highlightCanvas = null;
@@ -995,7 +991,7 @@ body{background:#111;color:#eee;font-family:system-ui,sans-serif}
       if (pops && pops.size) summary = computePopSummary(pops);
     }
 
-    const classChart = summary ? buildChart('Class', summary.classes, null, CLASS_PALETTE, 6) : null;
+    const classChart = summary ? buildChart('Class', summary.classes, classColors, CLASS_PALETTE, 6) : null;
     const nationalityChart = summary ? buildChart('Nationality', summary.cultures, cultureColors, POP_PALETTE, 6) : null;
     const religionChart = summary ? buildChart('Religion', summary.religions, religionColors, POP_PALETTE, 6) : null;
     const ideologyChart = summary ? buildChart('Ideology', summary.ideologies, ideologyColors, POP_PALETTE, 6) : null;
@@ -1016,12 +1012,12 @@ body{background:#111;color:#eee;font-family:system-ui,sans-serif}
     const countryName = ownerCountry && ownerCountry.name ? ownerCountry.name : (owner || null);
 
     const controller = info && info.controller ? info.controller : null;
+    const controllerFlag = controller ? flagImages.get(String(controller).toUpperCase()) : null;
     const ownerFlag = owner ? flagImages.get(String(owner).toUpperCase()) : null;
 
     const rgo = info && info.rgo ? info.rgo : null;
 
     const ownerFlagsHtml = owner ? flagStackHtml([owner]) : '—';
-    const controllerFlagsHtml = controller ? flagStackHtml([controller]) : '—';
     const coresFlagsHtml = cores.length ? flagStackHtml(cores) : '—';
 
     // Province goods from buildings
@@ -1050,6 +1046,7 @@ body{background:#111;color:#eee;font-family:system-ui,sans-serif}
       html += '<div class="ip-image-frame">'
         + `<img class="ip-province-img" src="${escapeHtml(terrainUrl)}" alt="${escapeHtml(terrain || '')}">`
         + (terrain ? `<div class="ip-terrain-tag">${escapeHtml(terrain)}</div>` : '')
+        + (controllerFlag ? `<div class="ip-controller-flag" title="Controller: ${escapeHtml(controller)}"><img src="${escapeHtml(controllerFlag)}" alt=""></div>` : '')
         + '</div>';
     } else {
       html += '<div class="ip-image-empty">No image</div>';
@@ -1083,7 +1080,6 @@ body{background:#111;color:#eee;font-family:system-ui,sans-serif}
     html += '<div class="ip-owner-row">';
     html += '<div class="ip-owner-left">'
       + `<div class="ip-row"><span class="ip-label">Owner</span><span class="ip-val">${ownerFlagsHtml}</span></div>`
-      + `<div class="ip-row"><span class="ip-label">Controller</span><span class="ip-val">${controllerFlagsHtml}</span></div>`
       + `<div class="ip-row"><span class="ip-label">Cores</span><span class="ip-val">${coresFlagsHtml}</span></div>`
       + '</div>';
     html += '<div class="ip-country">'
@@ -1149,7 +1145,7 @@ body{background:#111;color:#eee;font-family:system-ui,sans-serif}
         const tag = (info && info.owner) || selectedCountry;
         if (!tag) return;
         hidePanel();
-        openProductionPanel(tag, null, key);
+        openProductionPanel(tag, new Set([key]));
       });
     }
   }
@@ -1405,7 +1401,7 @@ body{background:#111;color:#eee;font-family:system-ui,sans-serif}
 
   function buildPopsCharts() {
     const summary = computeSummaryForProvinces(activeProvinceKeys);
-    const classChart = buildChart('Class', summary.classes, null, CLASS_PALETTE, 6);
+    const classChart = buildChart('Class', summary.classes, classColors, CLASS_PALETTE, 6);
     const cultureChart = buildChart('Culture', summary.cultures, cultureColors, POP_PALETTE, 6);
     const religionChart = buildChart('Religion', summary.religions, religionColors, POP_PALETTE, 6);
     const defs = [['Class', classChart], ['Culture', cultureChart], ['Religion', religionChart]];
@@ -1688,13 +1684,12 @@ body{background:#111;color:#eee;font-family:system-ui,sans-serif}
   const prodCloseBtn = productionPanel.querySelector('.pp-close');
   if (prodCloseBtn) prodCloseBtn.addEventListener('click', (e) => { e.stopPropagation(); productionPanel.hidden = true; });
 
-  function openProductionPanel(countryTag, provinceKeys, focusKey) {
+  function openProductionPanel(countryTag, provinceKeys) {
     if (!countryTag) return;
     activePanelCountry = countryTag;
     activePanelType = 'production';
     activeProvinceKeys.clear();
     if (provinceKeys) for (const k of provinceKeys) activeProvinceKeys.add(k);
-    pendingScrollProvinceKey = focusKey != null ? focusKey : null;
     popsPanel.hidden = true;
     productionPanel.hidden = false;
     renderProductionBuildings();
@@ -1927,14 +1922,12 @@ body{background:#111;color:#eee;font-family:system-ui,sans-serif}
       empty.className = 'pp-prod-placeholder';
       empty.textContent = 'No buildings data';
       prodBuildings.appendChild(empty);
-      pendingScrollProvinceKey = null;
       return;
     }
 
     for (const { key, info, buildings } of provs) {
       const group = document.createElement('div');
       group.className = 'bldg-province-group';
-      group.dataset.key = String(key);
 
       const header = document.createElement('div');
       header.className = 'bldg-province-header';
@@ -1951,15 +1944,6 @@ body{background:#111;color:#eee;font-family:system-ui,sans-serif}
       prodBuildings.appendChild(group);
     }
     prodBuildings.scrollTop = prevScroll;
-
-    if (pendingScrollProvinceKey != null) {
-      const target = prodBuildings.querySelector(`.bldg-province-group[data-key="${pendingScrollProvinceKey}"]`);
-      if (target) {
-        const top = target.getBoundingClientRect().top - prodBuildings.getBoundingClientRect().top + prodBuildings.scrollTop - 4;
-        prodBuildings.scrollTop = Math.max(0, top);
-      }
-      pendingScrollProvinceKey = null;
-    }
   }
 
   /* ---------------- ZIP loading ---------------- */
@@ -2328,4 +2312,345 @@ body{background:#111;color:#eee;font-family:system-ui,sans-serif}
         let j = saveIdx;
         let d = 1;
         while (j < body.length && d > 0) {
-          const c = body.char
+          const c = body.charCodeAt(j);
+          if (c === 123) d++;
+          else if (c === 125) d--;
+          j++;
+        }
+        headRe.lastIndex = j;
+        continue;
+      }
+      let i = headRe.lastIndex;
+      let depth = 1;
+      const start = i;
+      while (i < body.length && depth > 0) {
+        const c = body.charCodeAt(i);
+        if (c === 123) depth++;
+        else if (c === 125) depth--;
+        i++;
+      }
+      if (depth > 0) break;
+      const inner = body.slice(start, i - 1);
+      headRe.lastIndex = i;
+
+      const levelM = /\blevel\s*=\s*([0-9.]+)/.exec(inner);
+      const level = levelM ? parseFloat(levelM[1]) : 0;
+      if (!(level > 0)) continue;
+
+      list.push({
+        name,
+        level,
+        employment: parseEmployment(inner),
+        stockpile: parseStockpile(inner),
+        loans: parseLoans(inner)
+      });
+    }
+    return list;
+  }
+
+  function parseTypePairs(emp, ...types) {
+    for (const type of types) {
+      const b = extractBlock(emp, type);
+      if (!b) continue;
+      const cleaned = b.replace(/[,;\t\r\n]+/g, ' ').trim();
+      const parts = cleaned.split(/\s+/).filter(Boolean);
+      const num = parseFloat(parts[0]);
+      const wage = parseFloat(parts[1]);
+      return { num: isFinite(num) ? num : 0, wage: isFinite(wage) ? wage : 0 };
+    }
+    return { num: 0, wage: 0 };
+  }
+
+  function parseEmployment(inner) {
+    const emp = extractBlock(inner, 'employment') || '';
+    return {
+      workers: parseTypePairs(emp, 'workers'),
+      clerks: parseTypePairs(emp, 'clerks', 'craft_workers'),
+      capitalists: parseTypePairs(emp, 'capitalists')
+    };
+  }
+
+  function parseStockpile(inner) {
+    const sp = extractBlock(inner, 'stockpile') || '';
+    const map = new Map();
+    const re = /([A-Za-z0-9_]+)\s*=\s*\{([^}]*)\}/g;
+    let m;
+    while ((m = re.exec(sp))) {
+      const cleaned = m[2].replace(/[,;\t\r\n]+/g, ' ').trim();
+      const parts = cleaned.split(/\s+/).filter(Boolean);
+      const amount = parseFloat(parts[0]);
+      const price = parseFloat(parts[1]);
+      map.set(m[1].toLowerCase(), {
+        amount: isFinite(amount) ? amount : 0,
+        price: isFinite(price) ? price : 0
+      });
+    }
+    return map;
+  }
+
+  function parseLoans(inner) {
+    const credit = extractBlock(inner, 'credit') || '';
+    let sum = 0;
+    const re = /loan\s*=\s*\{([^}]*)\}/g;
+    let m;
+    while ((m = re.exec(credit))) {
+      const am = /\bamount\s*=\s*([0-9.]+)/.exec(m[1]);
+      if (am) sum += parseFloat(am[1]) || 0;
+    }
+    return sum;
+  }
+
+  async function loadBitmap(blob) {
+    if ('createImageBitmap' in window) {
+      try { return await createImageBitmap(blob, { colorSpaceConversion: 'none' }); }
+      catch (_) { return await createImageBitmap(blob); }
+    }
+    return await new Promise((resolve, reject) => {
+      const img = new Image();
+      const url = URL.createObjectURL(blob);
+      img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('The image could not be decoded.')); };
+      img.src = url;
+    });
+  }
+
+  async function recolorImage(blob, provinceMap) {
+    const bitmap = await loadBitmap(blob);
+    const w = bitmap.width, h = bitmap.height;
+    const readCanvas = document.createElement('canvas');
+    readCanvas.width = w; readCanvas.height = h;
+    const rctx = readCanvas.getContext('2d', { willReadFrequently: true });
+    if (!rctx) throw new Error('Could not create a canvas to recolor the map.');
+    rctx.drawImage(bitmap, 0, 0);
+    if (bitmap.close) bitmap.close();
+    const sourceData = rctx.getImageData(0, 0, w, h);
+    const imageData = rctx.createImageData(w, h);
+    imageData.data.set(sourceData.data);
+    const data = imageData.data;
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i + 3] === 0) continue;
+      const key = (data[i] << 16) | (data[i + 1] << 8) | data[i + 2];
+      const value = provinceMap[key];
+      if (value === 0) continue;
+      if (value === VALUE_SEA) {
+        data[i] = SEA_COLOR[0]; data[i + 1] = SEA_COLOR[1]; data[i + 2] = SEA_COLOR[2];
+      } else if (value === VALUE_LAND) {
+        data[i] = LAND_COLOR[0]; data[i + 1] = LAND_COLOR[1]; data[i + 2] = LAND_COLOR[2];
+      } else {
+        const rgb = value >>> 2;
+        data[i] = (rgb >> 16) & 0xff;
+        data[i + 1] = (rgb >> 8) & 0xff;
+        data[i + 2] = rgb & 0xff;
+      }
+    }
+    const outCanvas = document.createElement('canvas');
+    outCanvas.width = w; outCanvas.height = h;
+    outCanvas.getContext('2d').putImageData(imageData, 0, 0);
+    let outBitmap = outCanvas;
+    if ('createImageBitmap' in window) {
+      try { outBitmap = await createImageBitmap(outCanvas, { colorSpaceConversion: 'none' }); }
+      catch (_) { try { outBitmap = await createImageBitmap(outCanvas); } catch (_) {} }
+    }
+    return { bitmap: outBitmap, sourceData };
+  }
+
+  async function loadTerrainImages(zip) {
+    const map = new Map();
+    const entries = zip.entries.filter(e => /^map\/terrain\/[^/]+\.png$/i.test(e.name));
+    for (const entry of entries) {
+      const name = entry.name.slice('map/terrain/'.length).replace(/\.png$/i, '').toLowerCase();
+      if (!name) continue;
+      try {
+        const bytes = await zip.extract(entry);
+        map.set(name, URL.createObjectURL(new Blob([bytes], { type: 'image/png' })));
+      } catch (_) {}
+    }
+    return map;
+  }
+  function releaseTerrainImages() {
+    for (const url of terrainImages.values()) { try { URL.revokeObjectURL(url); } catch (_) {} }
+    terrainImages = new Map();
+  }
+  async function loadIcons(zip) {
+    const map = new Map();
+    const names = ['province_pop', 'province_growth', 'province_immi'];
+    for (const name of names) {
+      const entry = zip.entries.find(e => new RegExp('(^|/)' + name + '\\.png$', 'i').test(e.name));
+      if (!entry) continue;
+      try {
+        const bytes = await zip.extract(entry);
+        map.set(name, URL.createObjectURL(new Blob([bytes], { type: 'image/png' })));
+      } catch (_) {}
+    }
+    return map;
+  }
+  function releaseIconImages() {
+    for (const url of iconImages.values()) { try { URL.revokeObjectURL(url); } catch (_) {} }
+    iconImages = new Map();
+  }
+  async function loadFlags(zip) {
+    const map = new Map();
+    const entries = zip.entries.filter(e => /^map\/flags\/[^/]+\.png$/i.test(e.name));
+    for (const entry of entries) {
+      const tag = entry.name.slice('map/flags/'.length).replace(/\.png$/i, '').toUpperCase();
+      if (!tag) continue;
+      try {
+        const bytes = await zip.extract(entry);
+        map.set(tag, URL.createObjectURL(new Blob([bytes], { type: 'image/png' })));
+      } catch (_) {}
+    }
+    return map;
+  }
+  function releaseFlags() {
+    for (const url of flagImages.values()) { try { URL.revokeObjectURL(url); } catch (_) {} }
+    flagImages = new Map();
+  }
+  async function loadGoods(zip) {
+    const map = new Map();
+    const entries = zip.entries.filter(e => /^map\/goods\/[^/]+\.png$/i.test(e.name));
+    for (const entry of entries) {
+      const name = entry.name.slice('map/goods/'.length).replace(/\.png$/i, '').toLowerCase();
+      if (!name) continue;
+      try {
+        const bytes = await zip.extract(entry);
+        map.set(name, URL.createObjectURL(new Blob([bytes], { type: 'image/png' })));
+      } catch (_) {}
+    }
+    return map;
+  }
+  function releaseGoods() {
+    for (const url of goodImages.values()) { try { URL.revokeObjectURL(url); } catch (_) {} }
+    goodImages = new Map();
+  }
+
+  async function processZip(file) {
+    message.textContent = 'Reading ZIP…';
+    try {
+      const zip = await readZip(file);
+      const imageCandidates = zip.entries.filter(e => /^map\//i.test(e.name) && /\.(png|jpe?g|webp|gif|bmp)$/i.test(e.name));
+      if (!imageCandidates.length) throw new Error('No image found inside the ZIP folder named "map". Put the province image inside map/ (for example, map/provinces.png).');
+      imageCandidates.sort((a, b) =>
+        (Number(/\.png$/i.test(b.name)) - Number(/\.png$/i.test(a.name))) ||
+        (a.name.split('/').length - b.name.split('/').length)
+      );
+      const imageEntry = imageCandidates[0];
+      const txtEntry = zip.entries.find(e => /^map\/provinces\.txt$/i.test(e.name)) || zip.entries.find(e => /(^|\/)provinces\.txt$/i.test(e.name));
+      if (!txtEntry) throw new Error('No provinces.txt found. Put provinces.txt in the ZIP (ideally in the map/ folder next to the image).');
+      const countriesEntry = zip.entries.find(e => /^map\/countries\.txt$/i.test(e.name)) || zip.entries.find(e => /(^|\/)countries\.txt$/i.test(e.name));
+      if (!countriesEntry) throw new Error('No countries.txt found. Put countries.txt in the ZIP (ideally in the map/ folder next to the image).');
+      const popsEntry = zip.entries.find(e => /^map\/pops\.txt$/i.test(e.name)) || zip.entries.find(e => /(^|\/)pops\.txt$/i.test(e.name));
+      if (!popsEntry) throw new Error('No pops.txt found. Put pops.txt in the ZIP (ideally in the map/ folder next to the other map files).');
+
+      message.textContent = 'Reading countries…';
+      const countriesBytes = await zip.extract(countriesEntry);
+      countries = parseCountries(new TextDecoder().decode(countriesBytes));
+
+      message.textContent = 'Reading provinces…';
+      const txtBytes = await zip.extract(txtEntry);
+      const parsed = parseProvinces(new TextDecoder().decode(txtBytes), countries);
+      if (!parsed.count) throw new Error('No provinces found in provinces.txt.');
+      provinceInfo = parsed.info;
+
+      message.textContent = 'Reading pops…';
+      const popsBytes = await zip.extract(popsEntry);
+      popData = parsePops(new TextDecoder().decode(popsBytes));
+
+      message.textContent = 'Reading pop colours…';
+      const decoder = new TextDecoder();
+      const culturesEntry = zip.entries.find(e => /^map\/cultures\.txt$/i.test(e.name)) || zip.entries.find(e => /(^|\/)cultures\.txt$/i.test(e.name));
+      const religionsEntry = zip.entries.find(e => /^map\/religions\.txt$/i.test(e.name)) || zip.entries.find(e => /(^|\/)religions\.txt$/i.test(e.name));
+      const ideologiesEntry = zip.entries.find(e => /^map\/ideologies\.txt$/i.test(e.name)) || zip.entries.find(e => /(^|\/)ideologies\.txt$/i.test(e.name));
+      const classesEntry = zip.entries.find(e => /^map\/classes\.txt$/i.test(e.name)) || zip.entries.find(e => /(^|\/)classes\.txt$/i.test(e.name));
+      cultureColors = culturesEntry ? parseColorFile(decoder.decode(await zip.extract(culturesEntry))) : new Map();
+      religionColors = religionsEntry ? parseColorFile(decoder.decode(await zip.extract(religionsEntry))) : new Map();
+      ideologyColors = ideologiesEntry ? parseColorFile(decoder.decode(await zip.extract(ideologiesEntry))) : new Map();
+      classColors = classesEntry ? parseColorFile(decoder.decode(await zip.extract(classesEntry))) : new Map();
+
+      message.textContent = 'Reading buildings…';
+      const buildingTypesEntry = zip.entries.find(e => /^map\/building_types\.txt$/i.test(e.name)) || zip.entries.find(e => /(^|\/)building_types\.txt$/i.test(e.name));
+      const buildingsEntry = zip.entries.find(e => /^map\/buildings\.txt$/i.test(e.name)) || zip.entries.find(e => /(^|\/)buildings\.txt$/i.test(e.name));
+      buildingTypes = buildingTypesEntry ? parseBuildingTypes(decoder.decode(await zip.extract(buildingTypesEntry))) : new Map();
+      buildingData = buildingsEntry ? parseBuildings(decoder.decode(await zip.extract(buildingsEntry))) : new Map();
+
+      message.textContent = 'Reading terrain images…';
+      releaseTerrainImages();
+      terrainImages = await loadTerrainImages(zip);
+      message.textContent = 'Reading icons…';
+      releaseIconImages();
+      iconImages = await loadIcons(zip);
+      message.textContent = 'Reading flags…';
+      releaseFlags();
+      flagImages = await loadFlags(zip);
+      message.textContent = 'Reading goods…';
+      releaseGoods();
+      goodImages = await loadGoods(zip);
+
+      message.textContent = 'Recoloring map…';
+      const imageBytes = await zip.extract(imageEntry);
+      const ext = imageEntry.name.split('.').pop().toLowerCase();
+      const mime = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', bmp: 'image/bmp' }[ext] || 'application/octet-stream';
+      const recolored = await recolorImage(new Blob([imageBytes], { type: mime }), parsed.map);
+      mapSource = recolored.bitmap;
+      sourceData = recolored.sourceData;
+      tileW = mapSource.width;
+      tileH = mapSource.height;
+
+      highlightKeys = new Set();
+      highlightCanvas = null;
+      factoryStates.clear();
+
+      const vp = viewportSize();
+      canvas.style.width = vp.w + 'px';
+      canvas.style.height = vp.h + 'px';
+      canvas.hidden = false;
+      start.hidden = true;
+      message.textContent = '';
+      closeProvincePanel();
+
+      selectedCountry = null;
+      candidateCountry = null;
+      selectionMode = true;
+      activePanelCountry = null;
+      activePanelType = null;
+      activeProvinceKeys.clear();
+      popFilters.class.clear();
+      popFilters.culture.clear();
+      popFilters.religion.clear();
+      popSort.col = null;
+      popSort.dir = 0;
+      popsPanel.hidden = true;
+      productionPanel.hidden = true;
+      topLeftUI.hidden = true;
+      chooseCountryBtn.hidden = false;
+      chooseCountryBtn.disabled = true;
+      chooseCountryBtn.textContent = 'Choose Country';
+      selectHint.hidden = false;
+
+      requestAnimationFrame(resetView);
+    } catch (err) {
+      message.textContent = err.message || 'Could not read this ZIP archive.';
+    }
+  }
+
+  input.addEventListener('change', () => {
+    const file = input.files && input.files[0];
+    if (file) processZip(file);
+  });
+
+  // ---- Auto-load from server (map.zip next to index.html) ----
+  const MAP_ZIP_URL = 'map.zip';   // change if you rename the file
+  window.addEventListener('load', async () => {
+    try {
+      const res = await fetch(MAP_ZIP_URL, { cache: 'no-cache' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const blob = await res.blob();
+      await processZip(new File([blob], 'map.zip', { type: 'application/zip' }));
+    } catch (e) {
+      // Silent fallback: the manual "Open map ZIP" screen stays visible.
+      message.textContent = '';
+    }
+  });
+})();
+</script>
+</body>
+</html>
