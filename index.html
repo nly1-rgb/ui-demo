@@ -1,0 +1,2331 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Map Viewer</title>
+<style>
+*{box-sizing:border-box}html,body{width:100%;height:100%;margin:0;overflow:hidden}[hidden]{display:none!important}
+body{background:#111;color:#eee;font-family:system-ui,sans-serif}
+#stage{position:relative;width:100%;height:100%;overflow:hidden}
+#map-canvas{position:absolute;left:0;top:0;display:block;cursor:zoom-in;image-rendering:pixelated}
+#map-canvas.panning{cursor:grabbing}
+#start{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:28px;text-align:center}
+#start p{margin:0;color:#aaa;font-size:14px;max-width:620px}
+#start button{border:1px solid #777;border-radius:5px;background:#262626;color:#fff;padding:10px 16px;font:inherit;cursor:pointer}
+#start button:hover{background:#383838}
+#message{color:#c99;max-width:560px;font-size:13px}
+#file{display:none}
+
+/* ---------- province panel ---------- */
+#info-panel{
+  position:fixed;left:0;bottom:0;
+  width:min(404px,100vw);
+  max-height:calc(100vh - 30px);
+  display:flex;flex-direction:column;
+  background:#f7f3e9;color:#241d14;
+  border-top:1px solid #6d5f47;
+  border-right:1px solid #6d5f47;
+  border-radius:0;
+  font-family:Georgia,"Times New Roman",serif;
+  font-size:13px;line-height:1.45;
+  z-index:10;user-select:none;
+}
+#info-panel .ip-head{position:relative;flex:none;padding:10px 18px 8px 14px;border-bottom:1px solid #c9bfa8}
+#info-panel .ip-title{margin:0;font-size:17px;font-weight:600;line-height:1.25;word-break:break-word;text-align:left}
+#info-panel .ip-close{
+  position:absolute;top:-15px;right:-15px;
+  width:30px;height:30px;padding:0;
+  display:flex;align-items:center;justify-content:center;
+  border:1px solid #6d5f47;border-radius:50%;
+  background:#f7f3e9;color:#3a2f20;
+  font:inherit;font-size:16px;line-height:1;cursor:pointer;z-index:2;
+}
+#info-panel .ip-close:hover{background:#e7dcc4}
+#info-panel .ip-admin-bar{
+  flex:none;display:flex;align-items:center;
+  padding:4px 14px;background:#efe7d5;border-bottom:1px solid #c9bfa8;
+  margin-bottom:8px;
+  font-size:12px;
+}
+#info-panel .ip-admin-value{font-weight:600;text-align:left;word-break:break-word}
+#info-panel .ip-body{flex:0 1 auto;min-height:0;overflow-y:auto;scrollbar-width:thin;padding:0 14px 14px}
+#info-panel .ip-image-wrap{
+  position:relative;margin:0;padding:0;
+  display:flex;align-items:center;justify-content:center;
+  background:#e9e3d3;border-bottom:1px solid #c9bfa8;
+}
+#info-panel .ip-image-frame{position:relative;display:inline-block;max-width:100%;line-height:0}
+#info-panel .ip-province-img{display:block;width:auto;height:auto;max-width:100%;image-rendering:pixelated}
+#info-panel .ip-image-empty{display:flex;align-items:center;justify-content:center;width:100%;height:94px;color:#8a7a5f;font-style:italic}
+#info-panel .ip-terrain-tag{
+  position:absolute;left:6px;bottom:6px;z-index:1;
+  padding:1px 7px;background:#f7f3e9;border:1px solid #6d5f47;
+  font-size:11px;line-height:1.2;letter-spacing:.4px;text-transform:uppercase;
+  pointer-events:none;
+}
+#info-panel .ip-stats{display:flex;gap:10px;align-items:flex-start;margin-top:10px;margin-bottom:10px}
+#info-panel .ip-stat-stack{flex:none;width:76px;display:flex;flex-direction:column;border:1px solid #6d5f47;background:#fbf8f0}
+#info-panel .ip-stat{display:flex;align-items:center;gap:5px;padding:4px 6px;min-height:26px}
+#info-panel .ip-stat + .ip-stat{border-top:1px solid #c9bfa8}
+#info-panel .ip-stat-icon{flex:none;width:16px;height:16px;object-fit:contain;image-rendering:pixelated}
+#info-panel .ip-stat-value{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#info-panel .ip-stat-value.muted{color:#9a8c74;font-weight:400}
+#info-panel .ip-pies-wrap{flex:1;min-width:0;display:flex;align-items:center;gap:6px;align-self:stretch}
+#info-panel .ip-pies{flex:1;min-width:0;display:flex;gap:3px;justify-content:space-between;align-items:flex-start}
+#info-panel .ip-pie-fig{margin:0;flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:3px}
+#info-panel .ip-pie{display:block;width:100%;max-width:56px;height:auto;aspect-ratio:1;cursor:pointer}
+#info-panel .ip-pie-title{font-size:9px;letter-spacing:.3px;text-transform:uppercase;color:#5c4f3b;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+#info-panel .ip-pies-btn{
+  flex:none;align-self:center;width:12px;height:56px;padding:0;
+  display:flex;align-items:center;justify-content:center;
+  border:1px solid #6d5f47;background:#efe7d5;color:#3a2f20;
+  font:inherit;font-size:11px;line-height:1;cursor:pointer;
+}
+#info-panel .ip-pies-btn:hover{background:#e3d8bf}
+#info-panel .ip-owner-row{
+  display:flex;gap:10px;align-items:center;
+  border-top:1px solid #c9bfa8;margin-bottom:10px;padding-top:8px;
+}
+#info-panel .ip-owner-left{flex:0 1 40%;min-width:0}
+#info-panel .ip-row{display:flex;justify-content:space-between;gap:8px;padding:2px 0;align-items:center}
+#info-panel .ip-label{color:#7a6a52}
+#info-panel .ip-val{font-weight:600;text-align:right;word-break:break-word}
+#info-panel .ip-country{
+  flex:1;min-width:0;position:relative;
+  display:flex;align-items:center;gap:8px;
+  padding-right:32px;min-height:54px;
+}
+#info-panel .ip-country-circle{
+  flex:none;width:50px;height:50px;
+  border:1px solid #6d5f47;border-radius:50%;background:#fbf8f0;
+  overflow:hidden;display:flex;align-items:center;justify-content:center;
+}
+#info-panel .ip-country-circle img{display:block;width:100%;height:100%;object-fit:cover;object-position:center}
+#info-panel .ip-country-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px;justify-content:center;padding-top:0}
+#info-panel .ip-country-name{
+  font-size:11px;font-weight:600;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;
+}
+#info-panel .ip-country-extra{display:flex;flex-direction:column;gap:0;padding-top:0}
+#info-panel .ip-country-stat{font-size:9px;line-height:1.15;text-align:left;color:#7a6a52}
+#info-panel .ip-country-stat .v{font-weight:600;word-break:break-word;color:#7a6a52}
+#info-panel .ip-country-btn{
+  position:absolute;right:0;bottom:0;
+  width:26px;height:26px;padding:0;
+  display:flex;align-items:center;justify-content:center;
+  border:1px solid #6d5f47;background:#efe7d5;color:#3a2f20;
+  font:inherit;font-size:14px;line-height:1;cursor:pointer;
+}
+#info-panel .ip-country-btn:hover{background:#e3d8bf}
+.ip-flag-stack{display:flex;flex-wrap:nowrap;overflow:hidden;align-items:center;justify-content:flex-end}
+.ip-flag-mini{
+  flex:none;width:20px;height:20px;border-radius:50%;
+  overflow:hidden;border:1px solid #6d5f47;background:#fbf8f0;
+  box-shadow:0 0 0 1px rgba(247,243,233,.85);
+}
+.ip-flag-mini + .ip-flag-mini{margin-left:-7px}
+.ip-flag-mini img{display:block;width:100%;height:100%;object-fit:cover}
+.ip-flag-text{
+  width:auto;min-width:20px;padding:0 4px;border-radius:10px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:8px;font-weight:600;color:#3a2f20;background:#efe7d5;
+}
+#info-panel .ip-goods{display:flex;gap:10px;align-items:stretch;border-top:1px solid #c9bfa8;padding-top:8px}
+#info-panel .ip-goods-rows{flex:1;min-width:0;display:flex;flex-direction:column;border:1px solid #c9bfa8;background:#fbf8f0}
+#info-panel .ip-goods-row{display:flex;align-items:center;gap:8px;padding:6px 8px;font-size:12px}
+#info-panel .ip-goods-row + .ip-goods-row{border-top:1px solid #c9bfa8}
+#info-panel .ip-goods-space{flex:1}
+#info-panel .ip-goods-val{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:3px;font-weight:600;white-space:nowrap;max-width:180px}
+#info-panel .ip-good-icon{width:18px;height:18px;object-fit:contain;image-rendering:pixelated}
+#info-panel .ip-good-fallback{width:18px;height:18px;display:flex;align-items:center;justify-content:center;font-size:8px;font-weight:600;background:#e9e3d3;border:1px solid #c9bfa8;border-radius:2px;color:#3a2f20;text-transform:uppercase}
+#info-panel .ip-goods-btn{
+  flex:none;align-self:stretch;aspect-ratio:1/1.618;
+  min-width:24px;padding:0;border:1px solid #6d5f47;
+  background:#efe7d5;color:#3a2f20;font:inherit;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;
+}
+#info-panel .ip-goods-btn:hover{background:#e3d8bf}
+#info-panel .ip-goods-btn img{width:70%;height:70%;object-fit:contain;opacity:.85;image-rendering:pixelated}
+
+.ip-pie-tooltip{
+  position:fixed;z-index:50;pointer-events:none;
+  background:#2b2318;color:#f7f3e9;border:1px solid #6d5f47;
+  padding:4px 8px;font-family:Georgia,"Times New Roman",serif;
+  font-size:11px;line-height:1.35;max-width:240px;
+  box-shadow:0 2px 8px rgba(0,0,0,.35);
+}
+
+/* ---------- country selection ---------- */
+#choose-country{
+  position:fixed;right:18px;bottom:18px;z-index:30;
+  padding:12px 20px;border-radius:6px;
+  border:1px solid #6d5f47;background:#efe7d5;color:#241d14;
+  font-family:Georgia,"Times New Roman",serif;font-size:15px;font-weight:600;cursor:pointer;
+  box-shadow:0 2px 10px rgba(0,0,0,.45);
+}
+#choose-country:hover:not(:disabled){background:#e3d8bf}
+#choose-country:disabled{opacity:.45;cursor:not-allowed;box-shadow:none}
+#select-hint{
+  position:fixed;left:50%;bottom:26px;transform:translateX(-50%);
+  z-index:29;background:rgba(20,20,20,.88);border:1px solid #555;
+  color:#eee;padding:9px 16px;border-radius:6px;font-size:13px;
+  pointer-events:none;max-width:min(560px,90vw);text-align:center;
+}
+
+/* ---------- top-left parchment UI ---------- */
+#top-left-ui{
+  position:fixed;left:0;top:0;z-index:20;
+  display:flex;flex-direction:row;gap:0;
+  align-items:stretch;
+}
+.tl-btn{
+  display:flex;flex-direction:column;gap:4px;align-items:stretch;
+  min-width:158px;padding:7px 10px 8px;
+  border:1px solid #6d5f47;border-radius:0;
+  margin-left:-1px;
+  background:#f7f3e9;color:#241d14;
+  font-family:Georgia,"Times New Roman",serif;font-size:12px;
+  cursor:pointer;text-align:left;
+}
+.tl-btn:first-child{margin-left:0}
+.tl-btn:hover{background:#efe7d5}
+.tl-btn .tl-label{
+  font-weight:600;font-size:11px;letter-spacing:.5px;text-transform:uppercase;
+  color:#5c4f3b;
+}
+.tl-prod-row{display:flex;align-items:center;gap:3px}
+.tl-prod-row .tl-bar{flex:1;min-width:0}
+.tl-arrow{
+  flex:none;width:10px;text-align:center;
+  font-size:11px;line-height:1;color:#5c4f3b;font-weight:600;
+}
+.tl-bar{
+  display:flex;height:16px;background:#efe7d5;
+  border:1px solid #c9bfa8;border-radius:0;overflow:hidden;
+  align-items:center;justify-content:center;gap:1px;padding:0 2px;
+}
+.tl-seg{
+  height:100%;display:flex;align-items:center;justify-content:center;
+  overflow:hidden;min-width:2px;
+}
+.tl-seg img{width:10px;height:10px;object-fit:contain;image-rendering:pixelated}
+.tl-good-icon{width:13px;height:13px;object-fit:contain;image-rendering:pixelated;margin:0 1px;flex:none}
+.tl-good-fallback{display:inline-flex;align-items:center;justify-content:center;width:13px;height:13px;font-size:7px;font-weight:600;background:#e9e3d3;border:1px solid #c9bfa8;border-radius:2px;color:#3a2f20;margin:0 1px;flex:none;text-transform:uppercase}
+.tl-bar-empty{
+  color:#9a8c74;font-size:10px;font-style:italic;
+  display:flex;align-items:center;padding-left:5px;
+}
+.tl-pop-bar{
+  display:flex;align-items:center;gap:8px;
+  padding:3px 7px;background:#fbf8f0;border:1px solid #c9bfa8;
+  font-size:11px;line-height:1.2;
+}
+.tl-pop-bar .tl-fig{display:flex;align-items:center;gap:3px;font-weight:600;white-space:nowrap}
+.tl-pop-bar .tl-fig-icon{width:12px;height:12px;object-fit:contain;image-rendering:pixelated}
+.tl-pop-bar .tl-change{margin-left:auto;color:#5c4f3b;font-weight:600;white-space:nowrap}
+
+/* ---------- right-side panels ---------- */
+.right-panel{
+  position:fixed;right:0;top:50%;transform:translateY(-50%);
+  width:min(800px,96vw);height:min(80vh,660px);
+  display:flex;flex-direction:column;
+  background:#f7f3e9;color:#241d14;
+  border:1px solid #6d5f47;border-right:none;
+  border-radius:6px 0 0 6px;
+  box-shadow:-4px 4px 22px rgba(0,0,0,.5);
+  z-index:25;
+  font-family:Georgia,"Times New Roman",serif;font-size:13px;line-height:1.4;
+  user-select:none;
+}
+.right-panel .pp-close{
+  position:absolute;top:-15px;left:-15px;
+  width:30px;height:30px;padding:0;
+  display:flex;align-items:center;justify-content:center;
+  border:1px solid #6d5f47;border-radius:50%;
+  background:#f7f3e9;color:#3a2f20;
+  font:inherit;font-size:16px;line-height:1;cursor:pointer;z-index:2;
+}
+.right-panel .pp-close:hover{background:#e7dcc4}
+.pp-layout{display:flex;flex:1;min-height:0}
+.pp-sidebar{
+  flex:none;width:152px;display:flex;flex-direction:column;
+  border-right:1px solid #c9bfa8;background:#efe7d5;
+}
+.pp-prov-list{
+  flex:1;min-height:0;overflow-y:auto;scrollbar-width:thin;
+  padding:6px;display:flex;flex-direction:column;gap:3px;
+}
+.pp-prov-footer{
+  flex:none;border-top:1px solid #c9bfa8;padding:6px;
+  display:flex;flex-direction:column;gap:4px;background:#efe7d5;
+}
+.pp-prov-footer .pf-btn{width:100%;text-align:center}
+.pp-prov-btn{
+  padding:7px 8px;border:1px solid #c9bfa8;background:#fbf8f0;
+  font:inherit;font-size:12.5px;line-height:1.25;min-height:30px;
+  cursor:pointer;text-align:left;border-radius:3px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.pp-prov-btn:hover{background:#fff}
+.pp-prov-btn.active{background:#3a2f20;color:#f7f3e9;border-color:#3a2f20}
+.pp-main{flex:1;min-width:0;display:flex;flex-direction:column}
+.pp-charts{
+  flex:none;display:flex;gap:8px;padding:8px;
+  border-bottom:1px solid #c9bfa8;background:#f1ead9;
+  justify-content:space-around;align-items:center;
+}
+.pp-chart{margin:0;display:flex;flex-direction:column;align-items:center;gap:2px;flex:1;max-width:90px;min-width:0}
+.pp-chart-canvas{display:block;width:100%;max-width:62px;height:auto;aspect-ratio:1;cursor:pointer}
+.pp-chart-title{font-size:10px;text-transform:uppercase;letter-spacing:.3px;color:#5c4f3b;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.pp-filters{
+  flex:none;padding:8px;border-bottom:1px solid #c9bfa8;
+  display:flex;flex-direction:column;gap:6px;background:#f1ead9;
+}
+.pf-bar{position:relative;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.pf-label{width:62px;flex:none;font-size:11px;text-transform:uppercase;letter-spacing:.4px;color:#7a6a52}
+.pf-tags{
+  display:flex;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;gap:0;align-items:center;
+  flex:1;min-width:0;scrollbar-width:thin;padding-bottom:2px;
+}
+.pf-tags::-webkit-scrollbar{height:6px}
+.pf-tags::-webkit-scrollbar-thumb{background:#b7a98e;border-radius:3px}
+.pf-tags::-webkit-scrollbar-track{background:#efe7d5}
+.pf-tag{
+  flex:none;margin-left:-6px;position:relative;
+  padding:2px 8px;border:1px solid #6d5f47;border-radius:10px;
+  background:#fff;font:inherit;font-size:11px;cursor:pointer;
+}
+.pf-tag:first-child{margin-left:0}
+.pf-tag:hover{background:#ffe9c9;z-index:2}
+.pf-search{
+  flex:0 1 50%;min-width:48px;max-width:50%;padding:3px 7px;border:1px solid #c9bfa8;
+  background:#fff;font:inherit;font-size:12px;border-radius:3px;
+}
+.pf-btn{
+  padding:2px 7px;border:1px solid #6d5f47;background:#efe7d5;
+  font:inherit;font-size:11px;cursor:pointer;border-radius:3px;white-space:nowrap;
+}
+.pf-btn:hover{background:#e3d8bf}
+.pf-btn.ml-auto{margin-left:auto}
+.pf-suggest{
+  position:absolute;z-index:6;
+  background:#fff;border:1px solid #6d5f47;
+  max-height:150px;overflow-y:auto;display:none;min-width:150px;
+  box-shadow:0 2px 10px rgba(0,0,0,.3);
+}
+.pf-suggest.open{display:block}
+.pf-suggest-item{padding:3px 9px;font-size:12px;cursor:pointer;white-space:nowrap}
+.pf-suggest-item:hover{background:#efe7d5}
+.pp-table-wrap{flex:1;min-height:0;overflow:auto;scrollbar-width:thin}
+.pp-table{width:100%;border-collapse:collapse;font-size:12px}
+.pp-table th,.pp-table td{
+  padding:3px 9px;border-bottom:1px solid #ddd0b8;
+  text-align:left;white-space:nowrap;
+}
+.pp-table th{
+  position:sticky;top:0;background:#efe7d5;
+  font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.3px;
+  cursor:pointer;user-select:none;
+}
+.pp-table td.num{text-align:right;font-variant-numeric:tabular-nums}
+.pp-empty{padding:16px;color:#8a7a5f;font-style:italic}
+.pp-prod-placeholder{
+  flex:1;display:flex;align-items:center;justify-content:center;
+  color:#8a7a5f;font-style:italic;font-size:15px;padding:24px;
+}
+
+/* ---------- production buildings ---------- */
+.pp-buildings{
+  flex:1;min-height:0;overflow-y:auto;scrollbar-width:thin;
+  padding:10px;display:flex;flex-direction:column;gap:10px;
+  background:#f7f3e9;
+}
+.bldg-province-group{display:flex;flex-direction:column;gap:0}
+.bldg-province-header{
+  padding:5px 10px;background:#e0d6c2;border:1px solid #6d5f47;
+  font-weight:600;font-size:12px;letter-spacing:.3px;color:#3a2f20;
+}
+.bldg-grid{
+  display:flex;flex-wrap:wrap;gap:6px;padding:6px;
+  border:1px solid #6d5f47;border-top:none;background:#efe7d5;
+}
+.bldg-box{
+  width:160px;flex:none;
+  border:1px solid #6d5f47;background:#fbf8f0;padding:4px;
+  display:flex;flex-direction:column;gap:3px;border-radius:3px;
+  font-size:10px;line-height:1.25;
+}
+.bldg-head{display:flex;align-items:center;gap:3px;min-width:0}
+.bldg-expand,.bldg-downsize{
+  width:16px;height:16px;padding:0;border:1px solid #6d5f47;
+  background:#efe7d5;color:#3a2f20;font:inherit;font-size:11px;line-height:1;
+  cursor:pointer;border-radius:2px;flex-shrink:0;
+}
+.bldg-expand:hover,.bldg-downsize:hover{background:#e3d8bf}
+.bldg-progress{
+  flex:none;width:44px;height:16px;border:1px solid #6d5f47;border-radius:2px;
+  position:relative;overflow:hidden;cursor:pointer;
+  background:repeating-linear-gradient(45deg,#d6d6d6 0 4px,#cfcfcf 4px 8px);
+}
+.bldg-progress.expand{background:repeating-linear-gradient(45deg,#d4ddc9 0 4px,#c8d3bb 4px 8px)}
+.bldg-progress.downsize{background:repeating-linear-gradient(45deg,#ddcbc7 0 4px,#d6bfba 4px 8px)}
+.bldg-progress-fill{height:100%;width:0%}
+.bldg-progress.expand .bldg-progress-fill{background:#6d8f5a}
+.bldg-progress.downsize .bldg-progress-fill{background:#b05a4f}
+.bldg-name{
+  flex:1;min-width:0;font-size:10.5px;font-weight:600;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.bldg-name .bldg-level{color:#6d5f47;margin-right:3px;font-size:10px}
+.bldg-details{display:flex;flex-direction:column;gap:3px}
+.bldg-good-row{display:flex;align-items:flex-start;gap:3px;min-width:0}
+.bldg-good-label{font-size:8.5px;color:#7a6a52;width:20px;flex-shrink:0;text-transform:uppercase;padding-top:2px;letter-spacing:.2px}
+.bldg-good-items{display:flex;gap:2px;flex-wrap:wrap;min-width:0;flex:1}
+.bldg-item{
+  width:18px;height:18px;display:flex;align-items:center;justify-content:center;
+  border:1px solid #6d5f47;border-radius:2px;background:#e9e3d3;cursor:help;
+  overflow:hidden;flex-shrink:0;
+}
+.bldg-item.green{background:#bfe3b6}
+.bldg-item.yellow{background:#f1e3a6}
+.bldg-item.red{background:#f2b8b0}
+.bldg-item img{width:14px;height:14px;object-fit:contain;image-rendering:pixelated}
+.bldg-item span{font-size:8px;font-weight:600;color:#3a2f20}
+.bldg-emp{display:flex;flex-direction:column;gap:2px;border-top:1px solid #d4c9b0;padding-top:3px}
+.bldg-emp-row{display:flex;align-items:center;gap:3px;font-size:9px;line-height:1}
+.bldg-emp-bar{flex:1;height:6px;background:#e0d6c2;border:1px solid #c9bfa8;overflow:hidden;border-radius:1px;min-width:20px}
+.bldg-emp-fill{height:100%;background:#6d8f5a}
+.bldg-emp-val{font-size:8.5px;font-variant-numeric:tabular-nums;white-space:nowrap;color:#3a2f20}
+.bldg-profit{display:flex;justify-content:space-between;gap:4px;font-size:9.5px;font-weight:600;border-top:1px solid #d4c9b0;padding-top:3px}
+.bldg-profit .pos{color:#2c6b34}
+.bldg-profit .neg{color:#b02a1f}
+.bldg-profit .zero{color:#b8912f}
+</style>
+</head>
+<body>
+<main id="stage">
+  <canvas id="map-canvas" hidden></canvas>
+  <div id="info-panel" hidden></div>
+
+  <div id="top-left-ui" hidden>
+    <button id="btn-production" class="tl-btn" type="button">
+      <span class="tl-label">Production</span>
+      <span class="tl-prod-row" title="Production">
+        <span class="tl-arrow" aria-hidden="true">↑</span>
+        <span class="tl-bar" id="prod-bar-top"></span>
+      </span>
+      <span class="tl-prod-row" title="Consumption">
+        <span class="tl-arrow" aria-hidden="true">↓</span>
+        <span class="tl-bar" id="prod-bar-bottom"></span>
+      </span>
+    </button>
+    <button id="btn-population" class="tl-btn" type="button">
+      <span class="tl-label">Population</span>
+      <span class="tl-pop-bar">
+        <span class="tl-fig" id="pop-fig-total"></span>
+        <span class="tl-fig" id="pop-fig-bd"></span>
+        <span class="tl-fig" id="pop-fig-mig"></span>
+        <span class="tl-change" id="pop-change">+0</span>
+      </span>
+    </button>
+  </div>
+
+  <button id="choose-country" type="button" hidden disabled>Choose Country</button>
+  <div id="select-hint" hidden>Select a country: click any province to pick its owner, then press Choose.</div>
+
+  <div id="pops-panel" class="right-panel" hidden>
+    <button class="pp-close" type="button" aria-label="Close">×</button>
+    <div class="pp-layout">
+      <aside class="pp-sidebar">
+        <div class="pp-prov-list" id="pp-province-list"></div>
+        <div class="pp-prov-footer">
+          <button type="button" class="pf-btn" id="pp-add-all-provs" title="Add all">++</button>
+          <button type="button" class="pf-btn" id="pp-clear-provs" title="Remove all">--</button>
+        </div>
+      </aside>
+      <div class="pp-main">
+        <div class="pp-charts" id="pp-charts"></div>
+        <div class="pp-filters" id="pp-filters"></div>
+        <div class="pp-table-wrap">
+          <table class="pp-table">
+            <thead>
+              <tr>
+                <th data-col="size">Size</th>
+                <th data-col="cls">Class</th>
+                <th data-col="province">Province</th>
+                <th data-col="culture">Culture</th>
+                <th data-col="religion">Religion</th>
+              </tr>
+            </thead>
+            <tbody id="pp-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="production-panel" class="right-panel" hidden>
+    <button class="pp-close" type="button" aria-label="Close">×</button>
+    <div class="pp-buildings" id="prod-buildings"></div>
+  </div>
+
+  <section id="start">
+    <p>Select the ZIP archive containing your <code>map/</code> folder. It needs the province image, a <code>provinces.txt</code>, a <code>countries.txt</code>, and a <code>pops.txt</code>. Optionally include <code>cultures.txt</code>, <code>religions.txt</code>, <code>ideologies.txt</code>, <code>buildings.txt</code>, <code>building_types.txt</code>, plus <code>map/terrain/</code>, <code>map/flags/</code>, <code>map/goods/</code> PNGs. Click the map to inspect and highlight a province. After loading, click a province and confirm its owner as your country.</p>
+    <button id="choose">Open map ZIP</button>
+    <div id="message" role="status"></div>
+    <input id="file" type="file" accept=".zip,application/zip">
+  </section>
+</main>
+<script>
+(() => {
+  const input = document.getElementById('file');
+  const choose = document.getElementById('choose');
+  const message = document.getElementById('message');
+  const start = document.getElementById('start');
+  const canvas = document.getElementById('map-canvas');
+  const panel = document.getElementById('info-panel');
+
+  const topLeftUI = document.getElementById('top-left-ui');
+  const btnPopulation = document.getElementById('btn-population');
+  const btnProduction = document.getElementById('btn-production');
+  const popFigTotal = document.getElementById('pop-fig-total');
+  const popFigBD = document.getElementById('pop-fig-bd');
+  const popFigMig = document.getElementById('pop-fig-mig');
+  const popChange = document.getElementById('pop-change');
+
+  const chooseCountryBtn = document.getElementById('choose-country');
+  const selectHint = document.getElementById('select-hint');
+
+  const popsPanel = document.getElementById('pops-panel');
+  const ppFilters = document.getElementById('pp-filters');
+  const ppTbody = document.getElementById('pp-tbody');
+  const ppProvinceList = document.getElementById('pp-province-list');
+  const ppCharts = document.getElementById('pp-charts');
+  const ppAddAllProvs = document.getElementById('pp-add-all-provs');
+  const ppClearProvs = document.getElementById('pp-clear-provs');
+
+  const productionPanel = document.getElementById('production-panel');
+  const prodBuildings = document.getElementById('prod-buildings');
+
+  const prodBarTop = document.getElementById('prod-bar-top');
+  const prodBarBottom = document.getElementById('prod-bar-bottom');
+
+  const SEA_COLOR = [58, 110, 165];
+  const LAND_COLOR = [255, 255, 255];
+
+  const VALUE_SEA = 1;
+  const VALUE_LAND = 2;
+
+  let mapSource = null;
+  let sourceData = null;
+  let tileW = 0, tileH = 0;
+
+  let provinceInfo = new Map();
+  let countries = new Map();
+  let terrainImages = new Map();
+  let iconImages = new Map();
+  let flagImages = new Map();
+  let goodImages = new Map();
+
+  let popData = new Map();
+  let cultureColors = new Map();
+  let religionColors = new Map();
+  let ideologyColors = new Map();
+
+  let buildingTypes = new Map();
+  let buildingData = new Map();
+  const factoryStates = new Map();
+  let pendingScrollProvinceKey = null;
+
+  let highlightKeys = new Set();
+  let highlightCanvas = null;
+  let pieTooltip = null;
+
+  let selectedCountry = null;
+  let candidateCountry = null;
+  let selectionMode = false;
+  let activePanelCountry = null;
+  let activePanelType = null;
+  const activeProvinceKeys = new Set();
+  const popFilters = { class: new Set(), culture: new Set(), religion: new Set() };
+  let allPopNames = { class: new Map(), culture: new Map(), religion: new Map() };
+  let countryPopNames = { class: new Map(), culture: new Map(), religion: new Map() };
+  const FILTER_CATS = [['class', 'Class'], ['culture', 'Culture'], ['religion', 'Religion']];
+  let popSort = { col: null, dir: 0 };
+
+  let zoom = 1;
+  const maxZoom = 25, zoomStep = 1.1, wheelDeltaForStep = 100;
+  let minZoom = 1;
+  let offsetX = 0, offsetY = 0;
+
+  const BUILDING_ICON = 'data:image/svg+xml,' + encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">' +
+    '<path d="M1 6 L8 2 L15 6 Z" fill="#7a6a52"/>' +
+    '<rect x="2" y="6" width="12" height="9" fill="#5c4f3b"/>' +
+    '<rect x="4" y="8" width="2" height="2" fill="#f7f3e9"/>' +
+    '<rect x="7" y="8" width="2" height="2" fill="#f7f3e9"/>' +
+    '<rect x="10" y="8" width="2" height="2" fill="#f7f3e9"/>' +
+    '<rect x="4" y="11" width="2" height="2" fill="#f7f3e9"/>' +
+    '<rect x="7" y="11" width="2" height="2" fill="#f7f3e9"/>' +
+    '<rect x="10" y="11" width="2" height="2" fill="#f7f3e9"/>' +
+    '</svg>'
+  );
+
+  function viewportSize() { return { w: window.innerWidth, h: window.innerHeight }; }
+  function period() { return tileW * zoom; }
+  function coverZoom() {
+    if (tileW <= 0 || tileH <= 0) return 1;
+    const vp = viewportSize();
+    return Math.max(vp.w / tileW, vp.h / tileH);
+  }
+  function clampVertical() {
+    const vp = viewportSize();
+    const h = tileH * zoom;
+    if (h >= vp.h) offsetY = Math.min(0, Math.max(vp.h - h, offsetY));
+    else offsetY = (vp.h - h) / 2;
+  }
+  function wrapHorizontal() {
+    const p = period();
+    if (p <= 0) return;
+    let x = offsetX;
+    x = ((x % p) + p) % p;
+    offsetX = x - p;
+  }
+  function clampAndWrap() { wrapHorizontal(); clampVertical(); }
+  function centerOnImageCenter() {
+    const vp = viewportSize();
+    const p = period();
+    const h = tileH * zoom;
+    offsetX = vp.w / 2 - 1.5 * p;
+    offsetY = (vp.h - h) / 2;
+    wrapHorizontal();
+  }
+
+  function render() {
+    if (!mapSource) return;
+    const vp = viewportSize();
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const cw = Math.max(1, Math.round(vp.w * dpr));
+    const ch = Math.max(1, Math.round(vp.h * dpr));
+    if (canvas.width !== cw) canvas.width = cw;
+    if (canvas.height !== ch) canvas.height = ch;
+    canvas.style.width = vp.w + 'px';
+    canvas.style.height = vp.h + 'px';
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, cw, ch);
+    const pDev = tileW * zoom * dpr;
+    const hDev = tileH * zoom * dpr;
+    const step = Math.max(1, Math.round(pDev));
+    const wh = Math.max(1, Math.round(hDev));
+    const ox = Math.round(offsetX * dpr);
+    const oy = Math.round(offsetY * dpr);
+    for (const x of [ox - step, ox, ox + step]) {
+      const dx0 = Math.max(0, x);
+      const dx1 = Math.min(cw, x + step);
+      if (dx0 >= dx1) continue;
+      const dy0 = Math.max(0, oy);
+      const dy1 = Math.min(ch, oy + wh);
+      if (dy0 >= dy1) continue;
+      const sx0 = (dx0 - x) * tileW / step;
+      const sy0 = (dy0 - oy) * tileH / wh;
+      const sw = (dx1 - dx0) * tileW / step;
+      const sh = (dy1 - dy0) * tileH / wh;
+      ctx.drawImage(mapSource, sx0, sy0, sw, sh, dx0, dy0, dx1 - dx0, dy1 - dy0);
+      if (highlightCanvas) {
+        ctx.drawImage(highlightCanvas, sx0, sy0, sw, sh, dx0, dy0, dx1 - dx0, dy1 - dy0);
+      }
+    }
+  }
+
+  function resetView() {
+    if (!mapSource) return;
+    minZoom = coverZoom();
+    zoom = minZoom;
+    centerOnImageCenter();
+    clampAndWrap();
+    render();
+    updateCursor();
+  }
+  function updateCursor() { canvas.style.cursor = zoom > 1 ? 'zoom-out' : 'zoom-in'; }
+
+  window.addEventListener('resize', () => {
+    if (canvas.hidden || !mapSource) return;
+    minZoom = coverZoom();
+    if (zoom < minZoom) zoom = minZoom;
+    clampAndWrap();
+    render();
+  });
+
+  choose.addEventListener('click', () => input.click());
+
+  canvas.addEventListener('wheel', (event) => {
+    if (!mapSource) return;
+    event.preventDefault();
+    const steps = -event.deltaY / wheelDeltaForStep;
+    const nextZoom = Math.min(maxZoom, Math.max(minZoom, zoom * Math.pow(zoomStep, steps)));
+    if (nextZoom === zoom) return;
+    const localX = (event.clientX - offsetX) / zoom;
+    const localY = (event.clientY - offsetY) / zoom;
+    offsetX = event.clientX - localX * nextZoom;
+    offsetY = event.clientY - localY * nextZoom;
+    zoom = nextZoom;
+    clampAndWrap();
+    render();
+    updateCursor();
+  }, { passive: false });
+
+  let panning = false;
+  let panStartX = 0, panStartY = 0;
+  let panStartOffsetX = 0, panStartOffsetY = 0;
+  canvas.addEventListener('pointerdown', (event) => {
+    if (event.button !== 1) return;
+    event.preventDefault();
+    panning = true;
+    panStartX = event.clientX;
+    panStartY = event.clientY;
+    panStartOffsetX = offsetX;
+    panStartOffsetY = offsetY;
+    canvas.setPointerCapture(event.pointerId);
+    canvas.classList.add('panning');
+  });
+  canvas.addEventListener('pointermove', (event) => {
+    if (!panning) return;
+    offsetX = panStartOffsetX + (event.clientX - panStartX);
+    offsetY = panStartOffsetY + (event.clientY - panStartY);
+    clampAndWrap();
+    render();
+  });
+  function endPan(event) {
+    if (!panning) return;
+    panning = false;
+    canvas.classList.remove('panning');
+    try { canvas.releasePointerCapture(event.pointerId); } catch (_) {}
+    updateCursor();
+  }
+  canvas.addEventListener('pointerup', endPan);
+  canvas.addEventListener('pointercancel', endPan);
+  canvas.addEventListener('lostpointercapture', () => {
+    if (panning) { panning = false; canvas.classList.remove('panning'); updateCursor(); }
+  });
+  canvas.addEventListener('mousedown', (e) => { if (e.button === 1) e.preventDefault(); });
+  canvas.addEventListener('auxclick', (e) => { if (e.button === 1) e.preventDefault(); });
+
+  function buildHighlight() {
+    highlightCanvas = null;
+    if (!highlightKeys.size || !sourceData || tileW <= 0 || tileH <= 0) return;
+    const w = tileW, h = tileH;
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    const ctx = c.getContext('2d');
+    if (!ctx) return;
+    const out = ctx.createImageData(w, h);
+    const src = sourceData.data;
+    const dst = out.data;
+    const ALPHA = 80;
+    for (let i = 0, n = src.length; i < n; i += 4) {
+      if (src[i + 3] === 0) continue;
+      const k = (src[i] << 16) | (src[i + 1] << 8) | src[i + 2];
+      if (!highlightKeys.has(k)) continue;
+      dst[i] = 255; dst[i + 1] = 255; dst[i + 2] = 255; dst[i + 3] = ALPHA;
+    }
+    ctx.putImageData(out, 0, 0);
+    highlightCanvas = c;
+  }
+
+  function clearSelection() {
+    if (!highlightKeys.size && !highlightCanvas) return;
+    highlightKeys.clear();
+    highlightCanvas = null;
+    if (mapSource) render();
+  }
+
+  const escapeHtml = (s) => String(s).replace(/[&<>"']/g, c => (
+    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+  ));
+
+  function flagStackHtml(tags) {
+    if (!tags || !tags.length) return '—';
+    return '<span class="ip-flag-stack">' + tags.map(tag => {
+      const url = flagImages.get(String(tag).toUpperCase());
+      const title = escapeHtml(tag);
+      if (url) return `<span class="ip-flag-mini" title="${title}"><img src="${escapeHtml(url)}" alt=""></span>`;
+      return `<span class="ip-flag-mini ip-flag-text" title="${title}">${escapeHtml(tag)}</span>`;
+    }).join('') + '</span>';
+  }
+
+  function closeProvincePanel() {
+    panel.hidden = true;
+    panel.innerHTML = '';
+    if (pieTooltip) pieTooltip.hidden = true;
+  }
+  function hidePanel() { closeProvincePanel(); clearSelection(); }
+
+  function formatNumber(value) {
+    if (value == null || !isFinite(value)) return '—';
+    const negative = value < 0;
+    const n = Math.abs(value);
+    const sign = negative ? '-' : '';
+    if (n < 1000) return sign + Math.round(n).toLocaleString();
+    const units = [[1e12, 'T'], [1e9, 'B'], [1e6, 'M'], [1e3, 'K']];
+    for (const [scale, suffix] of units) {
+      if (n >= scale) {
+        const x = n / scale;
+        let str;
+        if (x < 10) str = x.toFixed(2);
+        else if (x < 100) str = x.toFixed(1);
+        else str = x.toFixed(0);
+        return sign + str + suffix;
+      }
+    }
+    return sign + Math.round(n).toLocaleString();
+  }
+
+  const FALLBACK_ICONS = {
+    province_pop: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="5" r="3" fill="#5c4f3b"/><path d="M2 15c0-3.3 2.7-6 6-6s6 2.7 6 6z" fill="#5c4f3b"/></svg>',
+    province_growth: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M8 15V6" stroke="#2c6b34" stroke-width="2"/><path d="M3 8l5-5 5 5" stroke="#2c6b34" stroke-width="2" fill="none"/></svg>',
+    province_immi: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M2 8h8" stroke="#7a5a2c" stroke-width="2"/><path d="M7 4l4 4-4 4" stroke="#7a5a2c" stroke-width="2" fill="none"/><rect x="12" y="3" width="2" height="10" fill="#7a5a2c"/></svg>'
+  };
+  function fallbackIcon(name) {
+    const svg = FALLBACK_ICONS[name] || FALLBACK_ICONS.province_pop;
+    return 'data:image/svg+xml,' + encodeURIComponent(svg);
+  }
+  function iconUrl(name) { return iconImages.get(name) || fallbackIcon(name); }
+
+  const CLASS_PALETTE = ['#4e79a7','#f28e2b','#e15759','#76b7b2','#59a14f','#edc948','#b07aa1','#ff9da7','#9c755f','#bab0ac'];
+  const POP_PALETTE = ['#5b8def','#e07b39','#66a26b','#c65b7c','#8b6bb1','#d4a544','#4fa3a8','#b36b8f','#7d9a4a','#a0785a'];
+
+  function hashColor(name, palette) {
+    const s = String(name).toLowerCase();
+    let h = 0;
+    for (let i = 0; i < s.length; i++) h = ((h << 5) - h + s.charCodeAt(i)) | 0;
+    return palette[Math.abs(h) % palette.length];
+  }
+
+  function computePopSummary(pops) {
+    const classes = new Map();
+    const cultures = new Map();
+    const religions = new Map();
+    const ideologies = new Map();
+    let totalSize = 0;
+    for (const [type, rec] of pops) {
+      const size = rec.size;
+      if (!(size > 0)) continue;
+      totalSize += size;
+      classes.set(type, (classes.get(type) || 0) + size);
+      if (rec.culture) cultures.set(rec.culture, (cultures.get(rec.culture) || 0) + size);
+      if (rec.religion) religions.set(rec.religion, (religions.get(rec.religion) || 0) + size);
+      const idTotal = Object.values(rec.ideology).reduce((a, b) => a + b, 0);
+      if (idTotal > 0) {
+        for (const [id, val] of Object.entries(rec.ideology)) {
+          ideologies.set(id, (ideologies.get(id) || 0) + size * (val / idTotal));
+        }
+      }
+    }
+    return { classes, cultures, religions, ideologies, totalSize };
+  }
+
+  function buildChart(title, valueMap, colorMap, palette, maxSlices) {
+    if (!valueMap || valueMap.size === 0) return null;
+    let entries = [...valueMap.entries()].filter(([, v]) => v > 0).map(([name, value]) => ({ name, value }));
+    if (!entries.length) return null;
+    entries.sort((a, b) => b.value - a.value);
+    if (entries.length > maxSlices) {
+      const rest = entries.slice(maxSlices - 1);
+      const restSum = rest.reduce((a, e) => a + e.value, 0);
+      entries = entries.slice(0, maxSlices - 1);
+      entries.push({ name: 'Other', value: restSum, isOther: true });
+    }
+    const total = entries.reduce((a, e) => a + e.value, 0);
+    if (!(total > 0)) return null;
+    const slices = entries.map(e => {
+      if (e.isOther) return { name: 'Other', value: e.value, color: '#c8c8c8' };
+      let color = null;
+      let display = e.name;
+      if (colorMap) {
+        const c = colorMap.get(String(e.name).toLowerCase());
+        if (c) { color = '#' + c.hex; if (c.name) display = c.name; }
+      }
+      if (!color) color = hashColor(e.name, palette);
+      return { name: display, value: e.value, color };
+    });
+    return { title, slices, total };
+  }
+
+  function drawPie(canvasEl, slices, hoverIndex = -1) {
+    const ctx = canvasEl.getContext('2d');
+    if (!ctx) return;
+    const w = canvasEl.width, h = canvasEl.height;
+    ctx.clearRect(0, 0, w, h);
+    const cx = w / 2, cy = h / 2;
+    const baseR = Math.min(w, h) / 2 - 3;
+    const total = slices.reduce((a, s) => a + s.value, 0);
+    if (!(total > 0)) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, baseR, 0, Math.PI * 2);
+      ctx.fillStyle = '#e6e6e6';
+      ctx.fill();
+      return;
+    }
+    const angles = [];
+    let start = -Math.PI / 2;
+    for (const s of slices) {
+      const angle = (s.value / total) * Math.PI * 2;
+      angles.push({ start, end: start + angle });
+      start += angle;
+    }
+    const drawSlice = (i) => {
+      const a = angles[i];
+      const isHover = i === hoverIndex;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.arc(cx, cy, baseR, a.start, a.end);
+      ctx.closePath();
+      ctx.fillStyle = slices[i].color;
+      ctx.fill();
+      if (isHover) { ctx.fillStyle = 'rgba(255,255,255,0.28)'; ctx.fill(); }
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = isHover ? 'rgba(40,30,15,0.75)' : 'rgba(255,255,255,0.7)';
+      ctx.stroke();
+    };
+    for (let i = 0; i < slices.length; i++) if (i !== hoverIndex) drawSlice(i);
+    if (hoverIndex >= 0 && hoverIndex < slices.length) drawSlice(hoverIndex);
+  }
+
+  function pieHitTest(canvasEl, clientX, clientY, slices) {
+    const rect = canvasEl.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return -1;
+    const scaleX = canvasEl.width / rect.width;
+    const scaleY = canvasEl.height / rect.height;
+    const x = (clientX - rect.left) * scaleX - canvasEl.width / 2;
+    const y = (clientY - rect.top) * scaleY - canvasEl.height / 2;
+    const dist = Math.hypot(x, y);
+    const baseR = Math.min(canvasEl.width, canvasEl.height) / 2 - 3;
+    if (dist > baseR + 1) return -1;
+    let ang = Math.atan2(y, x) + Math.PI / 2;
+    if (ang < 0) ang += Math.PI * 2;
+    const total = slices.reduce((a, s) => a + s.value, 0);
+    if (!(total > 0)) return -1;
+    let acc = 0;
+    for (let i = 0; i < slices.length; i++) {
+      const span = (slices[i].value / total) * Math.PI * 2;
+      if (ang >= acc && ang < acc + span) return i;
+      acc += span;
+    }
+    return slices.length - 1;
+  }
+
+  function ensurePieTooltip() {
+    if (pieTooltip) return pieTooltip;
+    pieTooltip = document.createElement('div');
+    pieTooltip.className = 'ip-pie-tooltip';
+    pieTooltip.hidden = true;
+    document.body.appendChild(pieTooltip);
+    return pieTooltip;
+  }
+
+  function attachPieHover(canvasEl, slices) {
+    const total = slices.reduce((a, s) => a + s.value, 0);
+    if (!(total > 0)) return;
+    const tooltip = ensurePieTooltip();
+    canvasEl._pieHover = -1;
+    canvasEl.addEventListener('mousemove', (event) => {
+      const idx = pieHitTest(canvasEl, event.clientX, event.clientY, slices);
+      if (idx !== canvasEl._pieHover) {
+        canvasEl._pieHover = idx;
+        drawPie(canvasEl, slices, idx);
+      }
+      if (idx >= 0) {
+        const s = slices[idx];
+        const pct = (s.value / total) * 100;
+        const pctStr = pct >= 10 ? Math.round(pct) + '%' : pct.toFixed(1) + '%';
+        tooltip.innerHTML = '<strong>' + escapeHtml(s.name) + '</strong><br>' + pctStr + ' · ' + escapeHtml(formatNumber(s.value));
+        tooltip.hidden = false;
+        const tw = tooltip.offsetWidth;
+        const th = tooltip.offsetHeight;
+        let left = event.clientX + 14;
+        let top = event.clientY - th - 8;
+        if (left + tw > window.innerWidth - 8) left = event.clientX - tw - 14;
+        if (top < 8) top = event.clientY + 18;
+        tooltip.style.left = left + 'px';
+        tooltip.style.top = top + 'px';
+      } else {
+        tooltip.hidden = true;
+      }
+    });
+    canvasEl.addEventListener('mouseleave', () => {
+      canvasEl._pieHover = -1;
+      drawPie(canvasEl, slices, -1);
+      tooltip.hidden = true;
+    });
+  }
+
+  function goodIconHtml(good, size) {
+    const url = goodImages.get(String(good).toLowerCase());
+    if (url) return `<img class="ip-good-icon" src="${escapeHtml(url)}" alt="${escapeHtml(good)}" title="${escapeHtml(good)}" style="width:${size}px;height:${size}px">`;
+    return `<span class="ip-good-fallback" title="${escapeHtml(good)}">${escapeHtml(String(good).slice(0,2))}</span>`;
+  }
+
+  function sortedEntriesDesc(map) {
+    return [...map.entries()].filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+  }
+
+  function computeProvinceGoods(key) {
+    const list = buildingData.get(key) || [];
+    const outputs = new Map();
+    const inputs = new Map();
+    for (const b of list) {
+      const type = buildingTypes.get(b.name);
+      if (!type) continue;
+      const lvl = b.level || 0;
+      for (const [good, per] of type.outputs) outputs.set(good, (outputs.get(good) || 0) + per * lvl);
+      for (const [good, per] of type.inputs) inputs.set(good, (inputs.get(good) || 0) + per * lvl);
+    }
+    return { outputs, inputs };
+  }
+
+  function showPanel(hex, info, key) {
+    const title = info && info.name ? escapeHtml(info.name) : 'Unknown province';
+    if (pieTooltip) pieTooltip.hidden = true;
+
+    let summary = null;
+    if (key !== undefined && key >= 0) {
+      const pops = popData.get(key);
+      if (pops && pops.size) summary = computePopSummary(pops);
+    }
+
+    const classChart = summary ? buildChart('Class', summary.classes, null, CLASS_PALETTE, 6) : null;
+    const nationalityChart = summary ? buildChart('Nationality', summary.cultures, cultureColors, POP_PALETTE, 6) : null;
+    const religionChart = summary ? buildChart('Religion', summary.religions, religionColors, POP_PALETTE, 6) : null;
+    const ideologyChart = summary ? buildChart('Ideology', summary.ideologies, ideologyColors, POP_PALETTE, 6) : null;
+    const pieDefs = [
+      ['Class', classChart],
+      ['Nationality', nationalityChart],
+      ['Religion', religionChart],
+      ['Ideology', ideologyChart]
+    ];
+
+    const terrain = info && info.terrain ? info.terrain : null;
+    const terrainUrl = terrain ? terrainImages.get(String(terrain).toLowerCase()) : null;
+    const adminRegion = info && info.adminRegion ? info.adminRegion : null;
+
+    const owner = info && info.owner ? info.owner : null;
+    const cores = info && info.cores && info.cores.length ? info.cores : [];
+    const ownerCountry = owner ? countries.get(owner) : null;
+    const countryName = ownerCountry && ownerCountry.name ? ownerCountry.name : (owner || null);
+
+    const controller = info && info.controller ? info.controller : null;
+    const ownerFlag = owner ? flagImages.get(String(owner).toUpperCase()) : null;
+
+    const rgo = info && info.rgo ? info.rgo : null;
+
+    const ownerFlagsHtml = owner ? flagStackHtml([owner]) : '—';
+    const controllerFlagsHtml = controller ? flagStackHtml([controller]) : '—';
+    const coresFlagsHtml = cores.length ? flagStackHtml(cores) : '—';
+
+    // Province goods from buildings
+    const provGoods = key !== undefined && key >= 0 ? computeProvinceGoods(key) : { outputs: new Map(), inputs: new Map() };
+    let prodEntries = sortedEntriesDesc(provGoods.outputs);
+    if (!prodEntries.length && rgo) prodEntries = [[rgo, 1]];
+    let consEntries = sortedEntriesDesc(provGoods.inputs);
+
+    let prodIconsHtml = prodEntries.length
+      ? prodEntries.map(([good]) => goodIconHtml(good, 18)).join('')
+      : '';
+    let consIconsHtml = consEntries.length
+      ? consEntries.map(([good]) => goodIconHtml(good, 18)).join('')
+      : '';
+
+    let html = '';
+    html += '<header class="ip-head">'
+      + `<h2 class="ip-title">${title}</h2>`
+      + '<button class="ip-close" type="button" aria-label="Close">×</button>'
+      + '</header>';
+    html += '<div class="ip-admin-bar"><span class="ip-admin-value">'
+      + (adminRegion ? escapeHtml(adminRegion) : 'Administrative Region') + '</span></div>';
+    html += '<div class="ip-body">';
+    html += '<div class="ip-image-wrap">';
+    if (terrainUrl) {
+      html += '<div class="ip-image-frame">'
+        + `<img class="ip-province-img" src="${escapeHtml(terrainUrl)}" alt="${escapeHtml(terrain || '')}">`
+        + (terrain ? `<div class="ip-terrain-tag">${escapeHtml(terrain)}</div>` : '')
+        + '</div>';
+    } else {
+      html += '<div class="ip-image-empty">No image</div>';
+    }
+    html += '</div>';
+
+    const statRow = (icon, label, value, muted) =>
+      '<div class="ip-stat">'
+      + `<img class="ip-stat-icon" src="${escapeHtml(icon)}" alt="" title="${escapeHtml(label)}">`
+      + `<span class="ip-stat-value${muted ? ' muted' : ''}">${escapeHtml(value)}</span>`
+      + '</div>';
+
+    html += '<div class="ip-stats">';
+    html += '<div class="ip-stat-stack">';
+    html += statRow(iconUrl('province_pop'), 'Population', summary ? formatNumber(summary.totalSize) : '—', !summary);
+    html += statRow(iconUrl('province_growth'), 'Births – Deaths', '—', true);
+    html += statRow(iconUrl('province_immi'), 'Migration', '—', true);
+    html += '</div>';
+    html += '<div class="ip-pies-wrap">';
+    html += '<div class="ip-pies">';
+    for (const [pieTitle] of pieDefs) {
+      html += '<figure class="ip-pie-fig">'
+        + `<figcaption class="ip-pie-title">${pieTitle}</figcaption>`
+        + '<canvas class="ip-pie" width="128" height="128"></canvas>'
+        + '</figure>';
+    }
+    html += '</div>';
+    html += '<button class="ip-pies-btn" type="button" aria-label="Population details">›</button>';
+    html += '</div></div>';
+
+    html += '<div class="ip-owner-row">';
+    html += '<div class="ip-owner-left">'
+      + `<div class="ip-row"><span class="ip-label">Owner</span><span class="ip-val">${ownerFlagsHtml}</span></div>`
+      + `<div class="ip-row"><span class="ip-label">Controller</span><span class="ip-val">${controllerFlagsHtml}</span></div>`
+      + `<div class="ip-row"><span class="ip-label">Cores</span><span class="ip-val">${coresFlagsHtml}</span></div>`
+      + '</div>';
+    html += '<div class="ip-country">'
+      + '<span class="ip-country-circle">'
+      + (ownerFlag ? `<img src="${escapeHtml(ownerFlag)}" alt="">` : '')
+      + '</span>'
+      + '<div class="ip-country-main">'
+      + `<span class="ip-country-name">${countryName ? escapeHtml(countryName) : '—'}</span>`
+      + '<div class="ip-country-extra">'
+      + '<div class="ip-country-stat"><span class="v">Capital: —</span></div>'
+      + '<div class="ip-country-stat"><span class="v">Leader: —</span></div>'
+      + '<div class="ip-country-stat"><span class="v">Area: —</span></div>'
+      + '</div></div>'
+      + '<button class="ip-country-btn" type="button" aria-label="Country details">→</button>'
+      + '</div>';
+    html += '</div>';
+
+    html += '<div class="ip-goods">';
+    html += '<div class="ip-goods-rows">'
+      + '<div class="ip-goods-row"><span>Production</span><span class="ip-goods-space"></span>'
+      + '<span class="ip-goods-val">' + prodIconsHtml + '</span></div>'
+      + '<div class="ip-goods-row"><span>Consumption</span><span class="ip-goods-space"></span>'
+      + '<span class="ip-goods-val">' + consIconsHtml + '</span></div>'
+      + '</div>';
+    html += `<button class="ip-goods-btn" type="button" aria-label="Goods details"><img src="${BUILDING_ICON}" alt=""></button>`;
+    html += '</div>';
+    html += '</div>';
+
+    panel.innerHTML = html;
+    panel.hidden = false;
+
+    const pieCanvases = panel.querySelectorAll('.ip-pie');
+    pieCanvases.forEach((c, i) => {
+      const chart = pieDefs[i] ? pieDefs[i][1] : null;
+      const slices = chart ? chart.slices : [];
+      drawPie(c, slices, -1);
+      if (slices.length) attachPieHover(c, slices);
+    });
+
+    const goodsRows = panel.querySelector('.ip-goods-rows');
+    const goodsBtn = panel.querySelector('.ip-goods-btn');
+    if (goodsRows && goodsBtn) goodsBtn.style.width = Math.round(goodsRows.offsetHeight / 1.618) + 'px';
+
+    const body = panel.querySelector('.ip-body');
+    if (body) body.addEventListener('scroll', () => { if (pieTooltip) pieTooltip.hidden = true; });
+
+    const closeBtn = panel.querySelector('.ip-close');
+    if (closeBtn) closeBtn.addEventListener('click', (e) => { e.stopPropagation(); hidePanel(); });
+
+    const piesBtn = panel.querySelector('.ip-pies-btn');
+    if (piesBtn) {
+      piesBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const tag = (info && info.owner) || selectedCountry;
+        if (!tag) return;
+        hidePanel();
+        openPopsPanel(tag, new Set([key]));
+      });
+    }
+    if (goodsBtn) {
+      goodsBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const tag = (info && info.owner) || selectedCountry;
+        if (!tag) return;
+        hidePanel();
+        openProductionPanel(tag, null, key);
+      });
+    }
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if (!panel.hidden) hidePanel();
+    if (!popsPanel.hidden) popsPanel.hidden = true;
+    if (!productionPanel.hidden) productionPanel.hidden = true;
+  });
+
+  canvas.addEventListener('click', (event) => {
+    if (!mapSource || !sourceData) return;
+    const localX = (event.clientX - offsetX) / zoom;
+    const localY = (event.clientY - offsetY) / zoom;
+    if (localY < 0 || localY >= tileH) { if (!selectionMode) hidePanel(); return; }
+    const sx = Math.floor(((localX % tileW) + tileW) % tileW);
+    const sy = Math.floor(localY);
+    const idx = (sy * tileW + sx) * 4;
+    const d = sourceData.data;
+    if (d[idx + 3] === 0) { if (!selectionMode) hidePanel(); return; }
+    const key = (d[idx] << 16) | (d[idx + 1] << 8) | d[idx + 2];
+    const info = provinceInfo.get(key) || null;
+
+    if (selectionMode) {
+      if (info && info.owner) {
+        candidateCountry = info.owner;
+        highlightKeys = new Set();
+        for (const [k, inf] of provinceInfo) {
+          if (inf.owner === candidateCountry) highlightKeys.add(k);
+        }
+        buildHighlight();
+        render();
+        updateChooseButton();
+      }
+      return;
+    }
+
+    highlightKeys = new Set([key]);
+    buildHighlight();
+    render();
+    const hex = '#' + key.toString(16).padStart(6, '0');
+    showPanel(hex, info, key);
+  });
+
+  /* ---------------- country selection ---------------- */
+  function updateChooseButton() {
+    if (!candidateCountry) {
+      chooseCountryBtn.disabled = true;
+      chooseCountryBtn.textContent = 'Choose Country';
+      return;
+    }
+    const c = countries.get(candidateCountry);
+    const nm = c && c.name ? c.name : candidateCountry;
+    chooseCountryBtn.disabled = false;
+    chooseCountryBtn.textContent = 'Choose ' + nm;
+  }
+
+  chooseCountryBtn.addEventListener('click', () => {
+    if (!candidateCountry || !selectionMode) return;
+    selectedCountry = candidateCountry;
+    selectionMode = false;
+    chooseCountryBtn.hidden = true;
+    selectHint.hidden = true;
+    topLeftUI.hidden = false;
+    renderTopBar();
+  });
+
+  /* ---------------- top bar ---------------- */
+  function renderTopBar() {
+    if (!selectedCountry) return;
+    renderProductionBars();
+    renderPopulationButton();
+  }
+
+  function computeCountryGoods() {
+    const outputs = new Map();
+    const inputs = new Map();
+    if (!selectedCountry) return { outputs, inputs };
+    for (const [key, info] of provinceInfo) {
+      if (info.owner !== selectedCountry) continue;
+      const list = buildingData.get(key) || [];
+      for (const b of list) {
+        const type = buildingTypes.get(b.name);
+        if (!type) continue;
+        const lvl = b.level || 0;
+        for (const [good, per] of type.outputs) outputs.set(good, (outputs.get(good) || 0) + per * lvl);
+        for (const [good, per] of type.inputs) inputs.set(good, (inputs.get(good) || 0) + per * lvl);
+      }
+    }
+    return { outputs, inputs };
+  }
+
+  function renderIconBarInto(el, entries) {
+    el.innerHTML = '';
+    if (!entries.length) {
+      const empty = document.createElement('span');
+      empty.className = 'tl-bar-empty';
+      empty.textContent = 'no data';
+      el.appendChild(empty);
+      return;
+    }
+    for (const [good, value] of entries) {
+      const url = goodImages.get(String(good).toLowerCase());
+      if (url) {
+        const img = document.createElement('img');
+        img.className = 'tl-good-icon';
+        img.src = url;
+        img.alt = good;
+        img.title = `${good}: ${formatNumber(value)}`;
+        el.appendChild(img);
+      } else {
+        const span = document.createElement('span');
+        span.className = 'tl-good-fallback';
+        span.textContent = String(good).slice(0, 2);
+        span.title = `${good}: ${formatNumber(value)}`;
+        el.appendChild(span);
+      }
+    }
+  }
+
+  function renderProductionBars() {
+    if (!selectedCountry) return;
+    const { outputs, inputs } = computeCountryGoods();
+    const topOut = sortedEntriesDesc(outputs).slice(0, 5);
+    const topIn = sortedEntriesDesc(inputs).slice(0, 5);
+    renderIconBarInto(prodBarTop, topOut);
+    renderIconBarInto(prodBarBottom, topIn);
+  }
+
+  function renderPopulationButton() {
+    let totalPop = 0;
+    for (const [key, info] of provinceInfo) {
+      if (info.owner !== selectedCountry) continue;
+      const pops = popData.get(key);
+      if (!pops) continue;
+      for (const [, rec] of pops) if (rec.size > 0) totalPop += rec.size;
+    }
+    popFigTotal.innerHTML = `<img class="tl-fig-icon" src="${escapeHtml(iconUrl('province_pop'))}" alt="">${escapeHtml(formatNumber(totalPop))}`;
+    popFigBD.innerHTML = `<img class="tl-fig-icon" src="${escapeHtml(iconUrl('province_growth'))}" alt="">—`;
+    popFigMig.innerHTML = `<img class="tl-fig-icon" src="${escapeHtml(iconUrl('province_immi'))}" alt="">—`;
+    popChange.textContent = '+0';
+  }
+
+  btnPopulation.addEventListener('click', () => {
+    if (!selectedCountry) return;
+    closeProvincePanel();
+    openPopsPanel(selectedCountry, null);
+  });
+  btnProduction.addEventListener('click', () => {
+    if (!selectedCountry) return;
+    closeProvincePanel();
+    openProductionPanel(selectedCountry, null);
+  });
+
+  /* ---------------- shared panel helpers ---------------- */
+  function refreshProvinceButtons(container) {
+    container.querySelectorAll('.pp-prov-btn').forEach(b => {
+      const k = Number(b.dataset.key);
+      b.classList.toggle('active', activeProvinceKeys.has(k));
+    });
+  }
+
+  function centerActiveProvince(container) {
+    if (!activeProvinceKeys.size) return;
+    const firstActive = container.querySelector('.pp-prov-btn.active');
+    if (!firstActive) return;
+    const cRect = container.getBoundingClientRect();
+    const bRect = firstActive.getBoundingClientRect();
+    const target = container.scrollTop + (bRect.top - cRect.top) - (container.clientHeight - bRect.height) / 2;
+    container.scrollTop = Math.max(0, Math.min(container.scrollHeight - container.clientHeight, target));
+  }
+
+  function buildProvinceListInto(container, onToggle) {
+    container.innerHTML = '';
+    const provs = [];
+    for (const [key, info] of provinceInfo) {
+      if (info.owner === activePanelCountry) provs.push({ key, name: info.name || 'Unknown' });
+    }
+    provs.sort((a, b) => a.name.localeCompare(b.name));
+    if (!provs.length) {
+      const empty = document.createElement('div');
+      empty.className = 'pp-empty';
+      empty.textContent = 'No provinces';
+      container.appendChild(empty);
+      return;
+    }
+    for (const p of provs) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.dataset.key = String(p.key);
+      b.className = 'pp-prov-btn' + (activeProvinceKeys.has(p.key) ? ' active' : '');
+      b.textContent = p.name;
+      b.title = p.name;
+      b.addEventListener('click', () => {
+        if (activeProvinceKeys.has(p.key)) activeProvinceKeys.delete(p.key);
+        else activeProvinceKeys.add(p.key);
+        b.classList.toggle('active', activeProvinceKeys.has(p.key));
+        if (onToggle) onToggle();
+      });
+      container.appendChild(b);
+    }
+
+    requestAnimationFrame(() => centerActiveProvince(container));
+  }
+
+  function addAllProvinces() {
+    for (const [key, info] of provinceInfo) {
+      if (info.owner === activePanelCountry) activeProvinceKeys.add(key);
+    }
+  }
+  function clearAllProvinces() { activeProvinceKeys.clear(); }
+
+  /* ---------------- pops panel ---------------- */
+  const ppCloseBtn = popsPanel.querySelector('.pp-close');
+  if (ppCloseBtn) ppCloseBtn.addEventListener('click', (e) => { e.stopPropagation(); popsPanel.hidden = true; });
+
+  ppAddAllProvs.addEventListener('click', () => {
+    if (!activePanelCountry) return;
+    addAllProvinces();
+    refreshProvinceButtons(ppProvinceList);
+    buildPopsCharts();
+    renderPopsTable();
+  });
+  ppClearProvs.addEventListener('click', () => {
+    clearAllProvinces();
+    refreshProvinceButtons(ppProvinceList);
+    buildPopsCharts();
+    renderPopsTable();
+  });
+
+  function computeSummaryForProvinces(provinceKeys) {
+    const classes = new Map();
+    const cultures = new Map();
+    const religions = new Map();
+    let totalSize = 0;
+    for (const [key, info] of provinceInfo) {
+      if (info.owner !== activePanelCountry) continue;
+      if (provinceKeys.size && !provinceKeys.has(key)) continue;
+      const pops = popData.get(key);
+      if (!pops) continue;
+      for (const [type, rec] of pops) {
+        const size = rec.size;
+        if (!(size > 0)) continue;
+        totalSize += size;
+        classes.set(type, (classes.get(type) || 0) + size);
+        if (rec.culture) cultures.set(rec.culture, (cultures.get(rec.culture) || 0) + size);
+        if (rec.religion) religions.set(rec.religion, (religions.get(rec.religion) || 0) + size);
+      }
+    }
+    return { classes, cultures, religions, totalSize };
+  }
+
+  function buildPopsCharts() {
+    const summary = computeSummaryForProvinces(activeProvinceKeys);
+    const classChart = buildChart('Class', summary.classes, null, CLASS_PALETTE, 6);
+    const cultureChart = buildChart('Culture', summary.cultures, cultureColors, POP_PALETTE, 6);
+    const religionChart = buildChart('Religion', summary.religions, religionColors, POP_PALETTE, 6);
+    const defs = [['Class', classChart], ['Culture', cultureChart], ['Religion', religionChart]];
+    ppCharts.innerHTML = defs.map(([t]) =>
+      `<figure class="pp-chart"><canvas class="pp-chart-canvas" width="128" height="128"></canvas><figcaption class="pp-chart-title">${t}</figcaption></figure>`
+    ).join('');
+    const canvases = ppCharts.querySelectorAll('.pp-chart-canvas');
+    canvases.forEach((c, i) => {
+      const chart = defs[i][1];
+      const slices = chart ? chart.slices : [];
+      drawPie(c, slices, -1);
+      if (slices.length) attachPieHover(c, slices);
+    });
+  }
+
+  function addName(map, name) {
+    const lower = String(name).toLowerCase();
+    if (!map.has(lower)) map.set(lower, name);
+  }
+
+  function rebuildAvailableNames(countryTag) {
+    allPopNames = { class: new Map(), culture: new Map(), religion: new Map() };
+    countryPopNames = { class: new Map(), culture: new Map(), religion: new Map() };
+    for (const pops of popData.values()) {
+      for (const [type, rec] of pops) {
+        addName(allPopNames.class, type);
+        if (rec.culture) addName(allPopNames.culture, rec.culture);
+        if (rec.religion) addName(allPopNames.religion, rec.religion);
+      }
+    }
+    for (const [key, info] of provinceInfo) {
+      if (info.owner !== countryTag) continue;
+      const pops = popData.get(key);
+      if (!pops) continue;
+      for (const [type, rec] of pops) {
+        addName(countryPopNames.class, type);
+        if (rec.culture) addName(countryPopNames.culture, rec.culture);
+        if (rec.religion) addName(countryPopNames.religion, rec.religion);
+      }
+    }
+  }
+
+  function buildFilterBars() {
+    ppFilters.innerHTML = '';
+    for (const [cat, label] of FILTER_CATS) {
+      const bar = document.createElement('div');
+      bar.className = 'pf-bar';
+      bar.dataset.cat = cat;
+
+      const lab = document.createElement('span');
+      lab.className = 'pf-label';
+      lab.textContent = label;
+      bar.appendChild(lab);
+
+      const tags = document.createElement('div');
+      tags.className = 'pf-tags';
+      bar.appendChild(tags);
+
+      const search = document.createElement('input');
+      search.className = 'pf-search';
+      search.type = 'text';
+      search.placeholder = 'Search…';
+      search.autocomplete = 'off';
+      bar.appendChild(search);
+
+      const sug = document.createElement('div');
+      sug.className = 'pf-suggest';
+      bar.appendChild(sug);
+
+      const addAll = document.createElement('button');
+      addAll.type = 'button';
+      addAll.className = 'pf-btn ml-auto';
+      addAll.textContent = '++';
+      addAll.title = 'Add all';
+      bar.appendChild(addAll);
+
+      const remAll = document.createElement('button');
+      remAll.type = 'button';
+      remAll.className = 'pf-btn';
+      remAll.textContent = '--';
+      remAll.title = 'Remove all';
+      bar.appendChild(remAll);
+
+      search.addEventListener('input', () => updateSuggest(bar, cat, search.value));
+      search.addEventListener('focus', () => { if (search.value) updateSuggest(bar, cat, search.value); });
+      search.addEventListener('blur', () => setTimeout(() => sug.classList.remove('open'), 160));
+
+      addAll.addEventListener('click', () => {
+        for (const lower of countryPopNames[cat].keys()) popFilters[cat].add(lower);
+        renderFilterTags(bar, cat);
+        renderPopsTable();
+      });
+      remAll.addEventListener('click', () => {
+        popFilters[cat].clear();
+        renderFilterTags(bar, cat);
+        renderPopsTable();
+      });
+
+      ppFilters.appendChild(bar);
+      renderFilterTags(bar, cat);
+    }
+  }
+
+  function renderFilterTags(bar, cat) {
+    const wrap = bar.querySelector('.pf-tags');
+    if (!wrap) return;
+    wrap.innerHTML = '';
+    for (const lower of popFilters[cat]) {
+      const display = allPopNames[cat].get(lower) || lower;
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'pf-tag';
+      b.textContent = display;
+      b.title = 'Shift-click to remove';
+      b.addEventListener('click', (e) => {
+        if (!e.shiftKey) return;
+        popFilters[cat].delete(lower);
+        renderFilterTags(bar, cat);
+        renderPopsTable();
+      });
+      wrap.appendChild(b);
+    }
+  }
+
+  function updateSuggest(bar, cat, query) {
+    const sug = bar.querySelector('.pf-suggest');
+    const search = bar.querySelector('.pf-search');
+    if (!sug || !search) return;
+    const q = query.trim().toLowerCase();
+    const items = [];
+    for (const [lower, display] of allPopNames[cat]) {
+      if (popFilters[cat].has(lower)) continue;
+      if (q && !lower.includes(q)) continue;
+      items.push({ lower, display });
+      if (items.length >= 20) break;
+    }
+    if (!items.length) {
+      sug.classList.remove('open');
+      sug.innerHTML = '';
+      return;
+    }
+    sug.innerHTML = items.map(it =>
+      `<div class="pf-suggest-item" data-val="${escapeHtml(it.lower)}">${escapeHtml(it.display)}</div>`
+    ).join('');
+    sug.style.left = search.offsetLeft + 'px';
+    sug.style.top = (search.offsetTop + search.offsetHeight) + 'px';
+    sug.style.minWidth = search.offsetWidth + 'px';
+    sug.classList.add('open');
+    sug.querySelectorAll('.pf-suggest-item').forEach(el => {
+      el.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        popFilters[cat].add(el.dataset.val);
+        const s = bar.querySelector('.pf-search');
+        if (s) s.value = '';
+        sug.classList.remove('open');
+        renderFilterTags(bar, cat);
+        renderPopsTable();
+      });
+    });
+  }
+
+  function matchesFilters(cls, culture, religion) {
+    const f = popFilters;
+    if (f.class.size && !f.class.has(String(cls).toLowerCase())) return false;
+    if (f.culture.size && !(culture && f.culture.has(String(culture).toLowerCase()))) return false;
+    if (f.religion.size && !(religion && f.religion.has(String(religion).toLowerCase()))) return false;
+    return true;
+  }
+
+  function computePopRows() {
+    const rows = [];
+    if (!activePanelCountry) return rows;
+    for (const [key, info] of provinceInfo) {
+      if (info.owner !== activePanelCountry) continue;
+      if (activeProvinceKeys.size && !activeProvinceKeys.has(key)) continue;
+      const pops = popData.get(key);
+      if (!pops) continue;
+      for (const [type, rec] of pops) {
+        if (!matchesFilters(type, rec.culture, rec.religion)) continue;
+        rows.push({
+          size: rec.size,
+          cls: type,
+          province: info.name || 'Unknown',
+          culture: rec.culture || null,
+          religion: rec.religion || null
+        });
+      }
+    }
+    return rows;
+  }
+
+  function sortPopRows(rows) {
+    if (!popSort.col || !popSort.dir) {
+      rows.sort((a, b) => b.size - a.size);
+      return rows;
+    }
+    const col = popSort.col;
+    const numeric = col === 'size';
+    const mult = numeric
+      ? (popSort.dir === 1 ? -1 : 1)
+      : (popSort.dir === 1 ? 1 : -1);
+    rows.sort((a, b) => {
+      let av = a[col];
+      let bv = b[col];
+      if (numeric) return (av - bv) * mult;
+      av = av == null ? '' : String(av);
+      bv = bv == null ? '' : String(bv);
+      return av.localeCompare(bv, undefined, { sensitivity: 'base' }) * mult;
+    });
+    return rows;
+  }
+
+  function updateSortHeaders() {
+    document.querySelectorAll('#pops-panel .pp-table th').forEach(th => {
+      const col = th.dataset.col;
+      const base = th.dataset.label || th.textContent.replace(/[ ▲▼]+$/, '');
+      let arrow = '';
+      if (popSort.col === col && popSort.dir) {
+        const numeric = col === 'size';
+        const ascending = numeric ? popSort.dir === 2 : popSort.dir === 1;
+        arrow = ascending ? ' ▲' : ' ▼';
+      }
+      th.textContent = base + arrow;
+    });
+  }
+
+  function renderPopsTable() {
+    const rows = sortPopRows(computePopRows());
+    if (!rows.length) {
+      ppTbody.innerHTML = '<tr><td colspan="5" class="pp-empty">No pops match.</td></tr>';
+      updateSortHeaders();
+      return;
+    }
+    ppTbody.innerHTML = rows.map(r =>
+      '<tr>'
+      + `<td class="num">${escapeHtml(formatNumber(r.size))}</td>`
+      + `<td>${escapeHtml(r.cls)}</td>`
+      + `<td>${escapeHtml(r.province)}</td>`
+      + `<td>${r.culture ? escapeHtml(r.culture) : '—'}</td>`
+      + `<td>${r.religion ? escapeHtml(r.religion) : '—'}</td>`
+      + '</tr>'
+    ).join('');
+    updateSortHeaders();
+  }
+
+  document.querySelectorAll('#pops-panel .pp-table th').forEach(th => {
+    th.dataset.label = th.textContent.trim();
+    th.addEventListener('click', () => {
+      const col = th.dataset.col;
+      if (popSort.col === col) {
+        popSort.dir = (popSort.dir + 1) % 3;
+        if (popSort.dir === 0) popSort.col = null;
+      } else {
+        popSort.col = col;
+        popSort.dir = 1;
+      }
+      updateSortHeaders();
+      renderPopsTable();
+    });
+  });
+
+  function openPopsPanel(countryTag, provinceKeys) {
+    if (!countryTag) return;
+    activePanelCountry = countryTag;
+    activePanelType = 'pops';
+    activeProvinceKeys.clear();
+    if (provinceKeys) for (const k of provinceKeys) activeProvinceKeys.add(k);
+    popSort.col = null;
+    popSort.dir = 0;
+    rebuildAvailableNames(countryTag);
+    buildProvinceListInto(ppProvinceList, () => { buildPopsCharts(); renderPopsTable(); });
+    buildPopsCharts();
+    buildFilterBars();
+    renderPopsTable();
+    productionPanel.hidden = true;
+    popsPanel.hidden = false;
+  }
+
+  /* ---------------- production panel ---------------- */
+  const prodCloseBtn = productionPanel.querySelector('.pp-close');
+  if (prodCloseBtn) prodCloseBtn.addEventListener('click', (e) => { e.stopPropagation(); productionPanel.hidden = true; });
+
+  function openProductionPanel(countryTag, provinceKeys, focusKey) {
+    if (!countryTag) return;
+    activePanelCountry = countryTag;
+    activePanelType = 'production';
+    activeProvinceKeys.clear();
+    if (provinceKeys) for (const k of provinceKeys) activeProvinceKeys.add(k);
+    pendingScrollProvinceKey = focusKey != null ? focusKey : null;
+    popsPanel.hidden = true;
+    productionPanel.hidden = false;
+    renderProductionBuildings();
+  }
+
+  function goodIconEl(good, size) {
+    const lower = String(good).toLowerCase();
+    const url = goodImages.get(lower);
+    if (url) {
+      const img = document.createElement('img');
+      img.src = url;
+      img.alt = good;
+      if (size) { img.style.width = size + 'px'; img.style.height = size + 'px'; }
+      return img;
+    }
+    const span = document.createElement('span');
+    span.textContent = String(good).slice(0, 2).toLowerCase();
+    return span;
+  }
+
+  function makeGoodRow(label, requiredMap, building, level) {
+    if (!requiredMap || !requiredMap.size) return null;
+    const row = document.createElement('div');
+    row.className = 'bldg-good-row';
+
+    const lab = document.createElement('span');
+    lab.className = 'bldg-good-label';
+    lab.textContent = label;
+
+    const items = document.createElement('span');
+    items.className = 'bldg-good-items';
+
+    for (const [good, reqPerLevel] of requiredMap) {
+      const stock = building.stockpile.get(good);
+      const amount = stock ? stock.amount : 0;
+      const required = reqPerLevel * level;
+      let ratio = 0;
+      if (required > 0) ratio = amount / required;
+      else if (amount > 0) ratio = Infinity;
+
+      let cls = 'red';
+      if (ratio >= 3) cls = 'green';
+      else if (ratio >= 1) cls = 'yellow';
+
+      const item = document.createElement('div');
+      item.className = 'bldg-item ' + cls;
+      const ratioStr = isFinite(ratio) ? ratio.toFixed(1) : '∞';
+      item.title = `${good}: ${ratioStr} weeks of stockpile (${amount.toFixed(1)} / ${required.toFixed(1)})`;
+      item.appendChild(goodIconEl(good));
+      items.appendChild(item);
+    }
+
+    row.append(lab, items);
+    return row;
+  }
+
+  function makeEmploymentBars(building, level) {
+    const wrap = document.createElement('div');
+    wrap.className = 'bldg-emp';
+    const defs = [
+      ['workers', 1000],
+      ['clerks', 100],
+      ['capitalists', 10]
+    ];
+    for (const [key, perLevel] of defs) {
+      const rec = building.employment[key] || { num: 0, wage: 0 };
+      const max = level * perLevel;
+      const fill = max > 0 ? Math.min(1, Math.max(0, rec.num / max)) : 0;
+
+      const row = document.createElement('div');
+      row.className = 'bldg-emp-row';
+
+      const bar = document.createElement('div');
+      bar.className = 'bldg-emp-bar';
+      const fillEl = document.createElement('div');
+      fillEl.className = 'bldg-emp-fill';
+      fillEl.style.width = (fill * 100) + '%';
+      bar.appendChild(fillEl);
+
+      const val = document.createElement('span');
+      val.className = 'bldg-emp-val';
+      val.textContent = formatNumber(rec.num) + '/' + formatNumber(max);
+      val.title = key;
+
+      row.append(bar, val);
+      wrap.appendChild(row);
+    }
+    return wrap;
+  }
+
+  function computeBuildingProfit(building, type) {
+    let revenue = building.loans || 0;
+    let costs = 0;
+
+    for (const good of type.outputs.keys()) {
+      const s = building.stockpile.get(good);
+      if (s) revenue += s.amount * s.price;
+    }
+    for (const good of type.inputs.keys()) {
+      const s = building.stockpile.get(good);
+      if (s) costs += s.amount * s.price;
+    }
+    for (const key of ['workers', 'clerks', 'capitalists']) {
+      const e = building.employment[key];
+      if (e) costs += e.num * e.wage;
+    }
+
+    const profit = revenue - costs;
+    const rate = revenue !== 0 ? (profit / revenue) * 100 : 0;
+    return { revenue, costs, profit, rate };
+  }
+
+  function makeProfitRow(building, type) {
+    const { profit, rate } = computeBuildingProfit(building, type);
+    const row = document.createElement('div');
+    row.className = 'bldg-profit';
+    const p = document.createElement('span');
+    p.className = profit > 0 ? 'pos' : (profit < 0 ? 'neg' : 'zero');
+    p.textContent = 'Profit: ' + formatNumber(profit);
+    const r = document.createElement('span');
+    r.className = rate > 0 ? 'pos' : (rate < 0 ? 'neg' : 'zero');
+    r.textContent = 'Rate: ' + rate.toFixed(1) + '%';
+    row.append(p, r);
+    return row;
+  }
+
+  function makeProgressBar(kind, stateKey) {
+    const bar = document.createElement('div');
+    bar.className = 'bldg-progress ' + kind;
+    bar.title = kind === 'expand' ? 'Expanding — click to cancel' : 'Downsizing — click to cancel';
+    const fill = document.createElement('div');
+    fill.className = 'bldg-progress-fill';
+    bar.appendChild(fill);
+    bar.addEventListener('click', () => {
+      factoryStates.delete(stateKey);
+      renderProductionBuildings();
+    });
+    return bar;
+  }
+
+  function buildBuildingBox(building, provinceName, provKey, index) {
+    const type = buildingTypes.get(building.name) || { outputs: new Map(), inputs: new Map() };
+    const level = building.level || 0;
+    const stateKey = provKey + '|' + index;
+    const state = factoryStates.get(stateKey) || null;
+
+    const box = document.createElement('div');
+    box.className = 'bldg-box';
+    box.title = `${provinceName} — ${building.name}`;
+
+    const head = document.createElement('div');
+    head.className = 'bldg-head';
+
+    // Left slot: expand button or green bar
+    if (state === 'expand') {
+      head.appendChild(makeProgressBar('expand', stateKey));
+    } else {
+      const expand = document.createElement('button');
+      expand.type = 'button';
+      expand.className = 'bldg-expand';
+      expand.textContent = '+';
+      expand.title = 'Expand factory';
+      expand.addEventListener('click', () => {
+        factoryStates.set(stateKey, 'expand');
+        renderProductionBuildings();
+      });
+      head.appendChild(expand);
+    }
+
+    const nameLabel = document.createElement('span');
+    nameLabel.className = 'bldg-name';
+    nameLabel.innerHTML = `<span class="bldg-level">${formatNumber(level)}</span>${escapeHtml(building.name)}`;
+    head.appendChild(nameLabel);
+
+    // Right slot: downsize button or red bar
+    if (state === 'downsize') {
+      head.appendChild(makeProgressBar('downsize', stateKey));
+    } else {
+      const downsize = document.createElement('button');
+      downsize.type = 'button';
+      downsize.className = 'bldg-downsize';
+      downsize.textContent = '−';
+      downsize.title = 'Downsize factory';
+      downsize.addEventListener('click', () => {
+        factoryStates.set(stateKey, 'downsize');
+        renderProductionBuildings();
+      });
+      head.appendChild(downsize);
+    }
+
+    box.appendChild(head);
+
+    const details = document.createElement('div');
+    details.className = 'bldg-details';
+
+    const inRow = makeGoodRow('In', type.inputs, building, level);
+    if (inRow) details.appendChild(inRow);
+
+    const outRow = makeGoodRow('Out', type.outputs, building, level);
+    if (outRow) details.appendChild(outRow);
+
+    details.appendChild(makeEmploymentBars(building, level));
+    details.appendChild(makeProfitRow(building, type));
+
+    box.appendChild(details);
+    return box;
+  }
+
+  function renderProductionBuildings() {
+    if (!prodBuildings) return;
+    const prevScroll = prodBuildings.scrollTop;
+    prodBuildings.innerHTML = '';
+    if (!activePanelCountry) return;
+
+    let keys = [...activeProvinceKeys];
+    if (!keys.length) {
+      keys = [];
+      for (const [key, info] of provinceInfo) {
+        if (info.owner === activePanelCountry) keys.push(key);
+      }
+    }
+
+    const provs = keys
+      .map(k => ({ key: k, info: provinceInfo.get(k), buildings: buildingData.get(k) || [] }))
+      .filter(p => p.info && p.buildings.length)
+      .sort((a, b) => (a.info.name || '').localeCompare(b.info.name || ''));
+
+    if (!provs.length) {
+      const empty = document.createElement('div');
+      empty.className = 'pp-prod-placeholder';
+      empty.textContent = 'No buildings data';
+      prodBuildings.appendChild(empty);
+      pendingScrollProvinceKey = null;
+      return;
+    }
+
+    for (const { key, info, buildings } of provs) {
+      const group = document.createElement('div');
+      group.className = 'bldg-province-group';
+      group.dataset.key = String(key);
+
+      const header = document.createElement('div');
+      header.className = 'bldg-province-header';
+      header.textContent = info.name || 'Unknown';
+      group.appendChild(header);
+
+      const grid = document.createElement('div');
+      grid.className = 'bldg-grid';
+      buildings.forEach((b, i) => {
+        grid.appendChild(buildBuildingBox(b, info.name, key, i));
+      });
+      group.appendChild(grid);
+
+      prodBuildings.appendChild(group);
+    }
+    prodBuildings.scrollTop = prevScroll;
+
+    if (pendingScrollProvinceKey != null) {
+      const target = prodBuildings.querySelector(`.bldg-province-group[data-key="${pendingScrollProvinceKey}"]`);
+      if (target) {
+        const top = target.getBoundingClientRect().top - prodBuildings.getBoundingClientRect().top + prodBuildings.scrollTop - 4;
+        prodBuildings.scrollTop = Math.max(0, top);
+      }
+      pendingScrollProvinceKey = null;
+    }
+  }
+
+  /* ---------------- ZIP loading ---------------- */
+  async function readZip(file) {
+    const buffer = await file.arrayBuffer();
+    const view = new DataView(buffer);
+    const bytes = new Uint8Array(buffer);
+    const min = Math.max(0, bytes.length - 65557);
+    let eocd = -1;
+    for (let i = bytes.length - 22; i >= min; i--) {
+      if (view.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    }
+    if (eocd < 0) throw new Error('This does not look like a valid ZIP archive.');
+    const entryCount = view.getUint16(eocd + 10, true);
+    let offset = view.getUint32(eocd + 16, true);
+    const entries = [];
+    for (let n = 0; n < entryCount; n++) {
+      if (view.getUint32(offset, true) !== 0x02014b50) break;
+      const method = view.getUint16(offset + 10, true);
+      const compressedSize = view.getUint32(offset + 20, true);
+      const uncompressedSize = view.getUint32(offset + 24, true);
+      const nameLength = view.getUint16(offset + 28, true);
+      const extraLength = view.getUint16(offset + 30, true);
+      const commentLength = view.getUint16(offset + 32, true);
+      const localOffset = view.getUint32(offset + 42, true);
+      const name = new TextDecoder().decode(bytes.slice(offset + 46, offset + 46 + nameLength)).replace(/\\/g, '/');
+      if (!name.endsWith('/')) entries.push({ name, method, compressedSize, uncompressedSize, localOffset });
+      offset += 46 + nameLength + extraLength + commentLength;
+    }
+    return { entries, extract: (entry) => extractEntry(view, bytes, entry) };
+  }
+
+  async function extractEntry(view, bytes, entry) {
+    const local = entry.localOffset;
+    if (view.getUint32(local, true) !== 0x04034b50) throw new Error('A ZIP entry could not be read.');
+    const nameLen = view.getUint16(local + 26, true);
+    const extraLen = view.getUint16(local + 28, true);
+    const start = local + 30 + nameLen + extraLen;
+    const compressed = bytes.slice(start, start + entry.compressedSize);
+    let output;
+    if (entry.method === 0) {
+      output = compressed;
+    } else if (entry.method === 8) {
+      if (!('DecompressionStream' in window)) throw new Error('Use a recent Chrome, Edge, or Firefox browser to open this ZIP.');
+      const stream = new Blob([compressed]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+      output = new Uint8Array(await new Response(stream).arrayBuffer());
+    } else {
+      throw new Error('A file in the ZIP uses an unsupported compression method.');
+    }
+    if (entry.uncompressedSize && output.length !== entry.uncompressedSize) throw new Error('A file in the ZIP appears incomplete or corrupted.');
+    return output;
+  }
+
+  function parseCountries(text) {
+    const map = new Map();
+    text = text.replace(/#[^\n\r]*/g, '');
+    const headRe = /([A-Za-z0-9_]+)\s*=\s*\{/g;
+    const n = text.length;
+    let m;
+    while ((m = headRe.exec(text))) {
+      const tag = m[1];
+      let i = headRe.lastIndex;
+      let depth = 1;
+      const startIdx = i;
+      while (i < n && depth > 0) {
+        const c = text.charCodeAt(i);
+        if (c === 123) depth++;
+        else if (c === 125) depth--;
+        i++;
+      }
+      if (depth > 0) break;
+      const body = text.slice(startIdx, i - 1);
+      headRe.lastIndex = i;
+      const colors = new Map();
+      const colorRe = /\b([A-Za-z0-9_]+)\s*=\s*([0-9a-fA-F]{6})\b/g;
+      let cm;
+      while ((cm = colorRe.exec(body))) colors.set(cm[1], cm[2]);
+      const nm = /\bname\s*=\s*"([^"]*)"/.exec(body) || /\bname\s*=\s*([A-Za-z0-9_.\-]+)/.exec(body);
+      const name = nm ? nm[1].trim() : null;
+      const gm = /\bgovtype\s*=\s*([A-Za-z0-9_]+)/.exec(body);
+      const govtype = gm ? gm[1] : null;
+      let hex = null;
+      if (govtype && colors.has(govtype)) hex = colors.get(govtype);
+      else if (colors.has('default')) hex = colors.get('default');
+      if (!hex) continue;
+      const r = parseInt(hex.slice(0, 2), 16);
+      const g = parseInt(hex.slice(2, 4), 16);
+      const b = parseInt(hex.slice(4, 6), 16);
+      map.set(tag, { rgb: (r << 16) | (g << 8) | b, name });
+    }
+    return map;
+  }
+
+  function parseProvinces(text, countryMap) {
+    const map = new Uint32Array(1 << 24);
+    const info = new Map();
+    let count = 0;
+    text = text.replace(/#[^\n\r]*/g, '');
+    const headRe = /([0-9a-fA-F]{6})\s*=\s*\{/g;
+    const n = text.length;
+    let m;
+    while ((m = headRe.exec(text))) {
+      const hex = m[1];
+      let i = headRe.lastIndex;
+      let depth = 1;
+      const startIdx = i;
+      while (i < n && depth > 0) {
+        const c = text.charCodeAt(i);
+        if (c === 123) depth++;
+        else if (c === 125) depth--;
+        i++;
+      }
+      if (depth > 0) break;
+      const body = text.slice(startIdx, i - 1);
+      headRe.lastIndex = i;
+      const r = parseInt(hex.slice(0, 2), 16);
+      const g = parseInt(hex.slice(2, 4), 16);
+      const b = parseInt(hex.slice(4, 6), 16);
+      const key = (r << 16) | (g << 8) | b;
+      const rec = { hex: hex.toLowerCase(), name: null, surface: null, owner: null, controller: null, cores: [], rgo: null, terrain: null, adminRegion: null };
+      const nm = /\bname\s*=\s*"([^"]*)"/.exec(body) || /\bname\s*=\s*([A-Za-z0-9_.\-]+)/.exec(body);
+      if (nm) rec.name = nm[1].trim();
+      const sm = /\bsurface\s*=\s*([A-Za-z_]+)/.exec(body);
+      if (sm) rec.surface = sm[1].toLowerCase();
+      const om = /\bowner\s*=\s*([A-Za-z0-9_]+)/.exec(body);
+      if (om) rec.owner = om[1];
+      const cm = /\bcontroller\s*=\s*([A-Za-z0-9_]+)/.exec(body);
+      if (cm) rec.controller = cm[1];
+      const rm = /\brgo\s*=\s*([A-Za-z0-9_]+)/.exec(body);
+      if (rm) rec.rgo = rm[1];
+      const arm = /\badmin_region\s*=\s*"([^"]*)"/.exec(body) || /\badmin_region\s*=\s*([A-Za-z0-9_.\-]+)/.exec(body);
+      if (arm) { const t = arm[1].trim(); if (t) rec.adminRegion = t; }
+      const tm = /\bterrain\s*=\s*"([^"]*)"/.exec(body) || /\bterrain\s*=\s*([A-Za-z0-9_.\-]+)/.exec(body);
+      if (tm) { const t = tm[1].trim(); if (t) rec.terrain = t; }
+      const coresMatch = /\bcores\s*=\s*\{([^}]*)\}/.exec(body);
+      if (coresMatch) rec.cores = coresMatch[1].trim().split(/\s+/).filter(Boolean);
+      info.set(key, rec);
+      let value = 0;
+      if (rec.owner) {
+        const country = countryMap.get(rec.owner);
+        if (country) value = ((country.rgb << 2) | 3) >>> 0;
+      }
+      if (value === 0) {
+        if (rec.surface === 'sea') value = VALUE_SEA;
+        else if (rec.surface === 'land') value = VALUE_LAND;
+      }
+      if (value !== 0) { map[key] = value; count++; }
+    }
+    return { map, count, info };
+  }
+
+  function parsePops(text) {
+    text = text.replace(/#[^\n\r]*/g, '');
+    const result = new Map();
+    const hexRe = /([0-9a-fA-F]{6})\s*=\s*\{/g;
+    let m;
+    while ((m = hexRe.exec(text))) {
+      const key = parseInt(m[1], 16);
+      let i = hexRe.lastIndex;
+      let depth = 1;
+      const startIdx = i;
+      while (i < text.length && depth > 0) {
+        const c = text.charCodeAt(i);
+        if (c === 123) depth++;
+        else if (c === 125) depth--;
+        i++;
+      }
+      if (depth > 0) break;
+      const body = text.slice(startIdx, i - 1);
+      hexRe.lastIndex = i;
+      const pops = parsePopBlock(body);
+      if (pops.size) result.set(key, pops);
+    }
+    return result;
+  }
+
+  function parsePopBlock(body) {
+    const pops = new Map();
+    const popRe = /([A-Za-z0-9_]+)\s*=\s*\{/g;
+    let m;
+    while ((m = popRe.exec(body))) {
+      const type = m[1];
+      if (type === 'ideology') continue;
+      let i = popRe.lastIndex;
+      let depth = 1;
+      const startIdx = i;
+      while (i < body.length && depth > 0) {
+        const c = body.charCodeAt(i);
+        if (c === 123) depth++;
+        else if (c === 125) depth--;
+        i++;
+      }
+      if (depth > 0) break;
+      const inner = body.slice(startIdx, i - 1);
+      popRe.lastIndex = i;
+      const sizeM = /\bsize\s*=\s*"?([0-9.]+)"?/.exec(inner);
+      const size = sizeM ? parseFloat(sizeM[1]) : 0;
+      if (!(size > 0)) continue;
+      const cultureM = /\bculture\s*=\s*"?([A-Za-z0-9_.\-]+)"?/.exec(inner);
+      const religionM = /\breligion\s*=\s*"?([A-Za-z0-9_.\-]+)"?/.exec(inner);
+      const ideology = {};
+      const idRe = /\bideology\s*=\s*\{/g;
+      let im;
+      while ((im = idRe.exec(inner))) {
+        let j = idRe.lastIndex;
+        let d = 1;
+        const s2 = j;
+        while (j < inner.length && d > 0) {
+          const c = inner.charCodeAt(j);
+          if (c === 123) d++;
+          else if (c === 125) d--;
+          j++;
+        }
+        if (d > 0) break;
+        const idBody = inner.slice(s2, j - 1);
+        idRe.lastIndex = j;
+        const kvRe = /([A-Za-z0-9_]+)\s*=\s*([0-9.]+)/g;
+        let kv;
+        while ((kv = kvRe.exec(idBody))) ideology[kv[1]] = parseFloat(kv[2]);
+      }
+      pops.set(type, { size, culture: cultureM ? cultureM[1] : null, religion: religionM ? religionM[1] : null, ideology });
+    }
+    return pops;
+  }
+
+  function stripBraced(s) {
+    let out = '';
+    let depth = 0;
+    for (let i = 0; i < s.length; i++) {
+      const c = s[i];
+      if (c === '{') { depth++; out += ' '; continue; }
+      if (c === '}') { if (depth > 0) depth--; out += ' '; continue; }
+      out += depth === 0 ? c : ' ';
+    }
+    return out;
+  }
+
+  function parseColorFile(text) {
+    text = text.replace(/#[^\n\r]*/g, '');
+    const map = new Map();
+    function scanBlocks(s) {
+      const headRe = /([A-Za-z0-9_]+)\s*=\s*\{/g;
+      let m;
+      while ((m = headRe.exec(s))) {
+        const key = m[1].toLowerCase();
+        let i = headRe.lastIndex;
+        let depth = 1;
+        const startIdx = i;
+        while (i < s.length && depth > 0) {
+          const c = s.charCodeAt(i);
+          if (c === 123) depth++;
+          else if (c === 125) depth--;
+          i++;
+        }
+        if (depth > 0) break;
+        const body = s.slice(startIdx, i - 1);
+        headRe.lastIndex = i;
+        const top = stripBraced(body);
+        const cm = /\b(?:color|default)\s*=\s*([0-9a-fA-F]{6})\b/.exec(top) || /^\s*([0-9a-fA-F]{6})\s*$/m.exec(top);
+        const nameM = /\bname\s*=\s*"([^"]*)"/.exec(top);
+        if (cm) map.set(key, { hex: cm[1].toLowerCase(), name: nameM ? nameM[1] : key });
+        else if (body.indexOf('{') !== -1) scanBlocks(body);
+      }
+    }
+    scanBlocks(text);
+    const simpleRe = /^\s*([A-Za-z0-9_]+)\s*=\s*([0-9a-fA-F]{6})\s*$/gm;
+    const topLevel = stripBraced(text);
+    let sm;
+    while ((sm = simpleRe.exec(topLevel))) {
+      const key = sm[1].toLowerCase();
+      if (key === 'color' || key === 'default' || key === 'name') continue;
+      if (!map.has(key)) map.set(key, { hex: sm[2].toLowerCase(), name: key });
+    }
+    return map;
+  }
+
+  function extractBlock(text, key) {
+    const re = new RegExp('(?:^|[\\s{;])' + key + '\\s*=\\s*\\{', 'i');
+    const m = re.exec(text);
+    if (!m) return null;
+    let i = m.index + m[0].length;
+    let depth = 1;
+    const start = i;
+    while (i < text.length && depth > 0) {
+      const c = text.charCodeAt(i);
+      if (c === 123) depth++;
+      else if (c === 125) depth--;
+      i++;
+    }
+    if (depth > 0) return null;
+    return text.slice(start, i - 1);
+  }
+
+  function parseBuildingTypes(text) {
+    text = text.replace(/#[^\n\r]*/g, '');
+    const map = new Map();
+    const headRe = /([A-Za-z0-9_]+)\s*=\s*\{/g;
+    let m;
+    while ((m = headRe.exec(text))) {
+      const name = m[1].toLowerCase();
+      let i = headRe.lastIndex;
+      let depth = 1;
+      const start = i;
+      while (i < text.length && depth > 0) {
+        const c = text.charCodeAt(i);
+        if (c === 123) depth++;
+        else if (c === 125) depth--;
+        i++;
+      }
+      if (depth > 0) break;
+      const body = text.slice(start, i - 1);
+      headRe.lastIndex = i;
+      if (name === 'outputs' || name === 'inputs') continue;
+      map.set(name, {
+        outputs: parseGoodBlock(body, 'outputs'),
+        inputs: parseGoodBlock(body, 'inputs')
+      });
+    }
+    return map;
+  }
+
+  function parseGoodBlock(body, blockName) {
+    const inner = extractBlock(body, blockName);
+    const map = new Map();
+    if (!inner) return map;
+    const re = /([A-Za-z0-9_]+)\s*=\s*([0-9.]+)/g;
+    let m;
+    while ((m = re.exec(inner))) map.set(m[1].toLowerCase(), parseFloat(m[2]));
+    return map;
+  }
+
+  function parseBuildings(text) {
+    text = text.replace(/#[^\n\r]*/g, '');
+    const result = new Map();
+    const hexRe = /([0-9a-fA-F]{6})\s*=\s*\{/g;
+    let m;
+    while ((m = hexRe.exec(text))) {
+      const key = parseInt(m[1], 16);
+      let i = hexRe.lastIndex;
+      let depth = 1;
+      const start = i;
+      while (i < text.length && depth > 0) {
+        const c = text.charCodeAt(i);
+        if (c === 123) depth++;
+        else if (c === 125) depth--;
+        i++;
+      }
+      if (depth > 0) break;
+      const body = text.slice(start, i - 1);
+      hexRe.lastIndex = i;
+      const list = parseBuildingBlock(body);
+      if (list.length) result.set(key, list);
+    }
+    return result;
+  }
+
+  function parseBuildingBlock(body) {
+    const list = [];
+    const headRe = /([A-Za-z0-9_]+)\s*=\s*\{/g;
+    let m;
+    while ((m = headRe.exec(body))) {
+      const name = m[1].toLowerCase();
+      if (name === 'name' || name === 'level' || name === 'employment' ||
+          name === 'stockpile' || name === 'owners' || name === 'credit') {
+        const saveIdx = headRe.lastIndex;
+        let j = saveIdx;
+        let d = 1;
+        while (j < body.length && d > 0) {
+          const c = body.char
